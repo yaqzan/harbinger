@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import http.client
 import json
 import re
 import sqlite3
+import time
 import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -328,8 +330,14 @@ def sheet_id(cfg: dict, service: str) -> str | None:
 def fetch(cfg: dict, service: str = "xbox") -> bytes:
     url = XLSX_URL.format(id=sheet_id(cfg, service))
     req = urllib.request.Request(url, headers={"User-Agent": "harbinger/1"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read()
+    for attempt in range(3):  # Google sometimes cuts a chunked download short
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read()
+        except (http.client.HTTPException, ValueError, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(5 * (attempt + 1))
 
 
 # ── the database ───────────────────────────────────────────────────────
@@ -434,7 +442,7 @@ def ingest(db: sqlite3.Connection, cfg: dict, service: str = "xbox") -> str:
     try:
         raw = fetch(cfg, service)
         tabs = extract(read_xlsx(raw, {t.sheet for t in spec.values()}), spec)
-    except (OSError, zipfile.BadZipFile, ET.ParseError, SheetLayoutError) as e:
+    except (OSError, http.client.HTTPException, ValueError, zipfile.BadZipFile, ET.ParseError, SheetLayoutError) as e:
         if service == "xbox" and not db.execute("SELECT 1 FROM sheet_import WHERE service = 'xbox'").fetchone():
             raise SystemExit(f"sheet import failed and there is no earlier one: {e}")
         return f"{service} sheet import failed ({e}); kept the previous one"

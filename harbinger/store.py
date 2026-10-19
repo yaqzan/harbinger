@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS arrival_alert (
 def connect(path=DB_FILE) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     from . import art, played, psn, ratings, sheet, steam, titles
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, timeout=120)  # a long fill job holds the write lock; wait, don't fail at 5s
     db.execute("PRAGMA foreign_keys = ON")
     sheet.migrate(db)
     titles.migrate(db)
