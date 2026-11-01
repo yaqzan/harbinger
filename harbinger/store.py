@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS queue_alert (
   key TEXT NOT NULL, wave TEXT NOT NULL, stage TEXT NOT NULL, game TEXT NOT NULL, sent_at TEXT NOT NULL,
   PRIMARY KEY (key, wave, stage)
 );
+CREATE TABLE IF NOT EXISTS leaver_alert (
+  key TEXT NOT NULL, wave TEXT NOT NULL, game TEXT NOT NULL, sent_at TEXT NOT NULL,
+  PRIMARY KEY (key, wave)
+);
 CREATE TABLE IF NOT EXISTS arrival_alert (
   service TEXT NOT NULL, key TEXT NOT NULL, stint INTEGER NOT NULL, game TEXT NOT NULL, sent_at TEXT NOT NULL,
   PRIMARY KEY (service, key, stint)
@@ -70,6 +74,19 @@ def confirmed_keys(db: sqlite3.Connection) -> set[str] | None:
     if not last:
         return None
     return {k for (k,) in db.execute("SELECT key FROM scores WHERE run_id = ? AND list = 'confirmed'", last)}
+
+
+def leavers_sent(db: sqlite3.Connection) -> set[tuple[str, str]]:
+    """(key, wave) of every confirmed-leaver push already delivered. The forecast subagent lists a
+    game on some runs and not others, so "not in the last ingest" alone re-alerts on every flap."""
+    return set(db.execute("SELECT key, wave FROM leaver_alert"))
+
+
+def mark_leavers(db: sqlite3.Connection, rows: list[dict]) -> None:
+    now = datetime.now().isoformat(timespec="seconds")
+    db.executemany("INSERT OR IGNORE INTO leaver_alert (key, wave, game, sent_at) VALUES (?, ?, ?, ?)",
+                   [(r["key"], r["wave"], r["game"], now) for r in rows])
+    db.commit()
 
 
 def alerts_sent(db: sqlite3.Connection) -> set[tuple[str, str, str]]:

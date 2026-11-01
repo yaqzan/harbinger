@@ -45,7 +45,9 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, 5-min watchd
     sheet is a baseline (no changes). `store.arrivals` + `build.new_arrivals` + `arrival_alert`;
     `[alerts] arrivals = false` turns it off.
   - New leavers: verified leavers the previous ingest didn't list (owned excluded; no previous
-    ingest = no push). `build.new_leavers` + `leaver_alert`, baseline `store.confirmed_keys`.
+    ingest = no push), and not already pushed: (key, wave) latches in `leaver_alert` on `pharos.delivered()`, because
+    the forecast subagent lists a game on some runs and not others (Football Manager 26 Console Edition pushed 4x,
+    2026-10-30..11-01). `build.new_leavers` + `leaver_alert`, baseline `store.confirmed_keys`.
   - Queue (owner, 2026-10-09): each queued, unowned game (Game Pass or PS Plus) confirmed or modelled at >= `[alerts] min_p`
     (0.25, the Possible band) gets a heads-up `lead_days` (14) before its start-by date and a
     "start now" on it. `build.alerts_due` + `queue_alert`; sent (game, wave, stage) live in the

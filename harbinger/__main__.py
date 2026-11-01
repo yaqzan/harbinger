@@ -135,7 +135,8 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
     base_at, base = store.baseline(db, kind)
     _apply_deltas(data, base_at, base)
     # what the push alerts on: verified leavers the previous ingest didn't have
-    data["new_confirmed"] = new_leavers(data["confirmed"], store.confirmed_keys(db), data["beaten"]) if kind == "ingest" else []
+    data["new_confirmed"] = [r for r in new_leavers(data["confirmed"], store.confirmed_keys(db), data["beaten"])
+                             if (r["key"], r["wave"]) not in store.leavers_sent(db)] if kind == "ingest" else []
     # queued games whose heads-up or start push is due (marked sent only once Pharos delivers it)
     data["queue_alerts"] = (alerts_due(data["queue"], today, cfg, store.alerts_sent(db),
                                        {r["key"] for r in data["new_confirmed"]}) if kind == "ingest" else [])
@@ -196,6 +197,8 @@ def push(data: dict, cfg: dict) -> str:
     out = []
     if new:
         result = pharos.send(*leaver_alert(new, today), source="harbinger", channel="digest", **link)
+        if pharos.delivered(result.status):
+            store.mark_leavers(store.connect(), new)
         out.append(f"leavers {result.status}")
     if due:
         result = pharos.send(*queue_alert(due, today), source="harbinger", channel="digest", **link)
