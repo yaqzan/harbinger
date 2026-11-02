@@ -101,8 +101,20 @@ def refresh(today: date, waves: list[date], timeout: int = 900) -> tuple[dict, s
         data = validate(json.loads(out_path.read_text(encoding="utf-8")))
     except Exception as e:  # noqa: BLE001 -- any failure keeps the last good forecast
         return load(), f"forecast refresh failed ({type(e).__name__}: {e}); kept the previous one"
+    carried = carry_confirmed(data, load(), today)
     FORECAST_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    return data, f"forecast refreshed in {time.time() - t0:.0f}s"
+    return data, f"forecast refreshed in {time.time() - t0:.0f}s" + (f", kept {carried} confirmed it didn't re-list" if carried else "")
+
+
+def carry_confirmed(new: dict, old: dict, today: date) -> int:
+    """The subagent re-reads the web each run and sometimes misses a leaver it listed before, so a
+    confirmed game stays confirmed until its date passes. A game the new run lists again takes the new
+    date. Returns how many were carried over."""
+    have = {norm(c["game"]) for c in new["confirmed"]}
+    keep = [c for c in old.get("confirmed", [])
+            if norm(c["game"]) not in have and date.fromisoformat(c["wave"]) >= today]
+    new["confirmed"].extend(keep)
+    return len(keep)
 
 
 def load() -> dict:

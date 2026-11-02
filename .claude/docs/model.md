@@ -32,7 +32,9 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
   listed separately and never scored.
 - **Forecast** (`forecast.py`): subagent reads Pure Xbox's monthly "might be leaving" articles and
   the official notice. Output `covers` (months with a forecast), `listed` (with `unlikely` flag),
-  `confirmed` (with wave date), `sources`.
+  `confirmed` (with wave date), `sources`. The agent misses games it listed on an earlier run, so
+  `forecast.carry_confirmed` keeps every old `confirmed` entry the new run doesn't re-list until its date
+  passes (a re-listed game takes the new date). Without it the page and the leaver push flickered.
 - **Titles across sources** go through `titles.Matcher` (rules and corrections in `data.md`).
 
 ## Rules
