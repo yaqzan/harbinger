@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- hand-written html · no framework, no build step -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131311" media="(prefers-color-scheme: dark)">
+<title>Harbinger · Added</title>
+<meta name="description" content="What joined Game Pass and PS Plus lately, by date, and what is dated to join.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/harbinger.css?v=43">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>try{const t=localStorage.getItem("theme");if(t){document.documentElement.dataset.theme=t;document.querySelectorAll("meta[name=theme-color]").forEach((m)=>{m.content=t==="dark"?"#131311":"#fcfcfa"})}}catch(e){}</script>
+<script>(()=>{if(parent===window)return;const f=()=>{try{document.documentElement.style.setProperty("--sat",getComputedStyle(parent.document.body,"::before").height)}catch(e){}};f();addEventListener("resize",f)})()</script>
+<script>addEventListener("pagereveal",(e)=>{if(!e.viewTransition)return;try{if(sessionStorage.getItem("harbinger.swiped")){sessionStorage.removeItem("harbinger.swiped");return}}catch(x){}e.viewTransition.skipTransition()})</script>
+<script src="/logos.js?v=1" defer blocking="render"></script>
+<script src="/added.js?v=1" defer blocking="render"></script>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <span class="mark">harbinger</span>
+    <div class="views" aria-label="Page">
+      <a href="/">Board</a>
+      <a href="/added" aria-current="page">Added</a>
+      <a href="/library">Library</a>
+    </div>
+    <button id="theme" aria-label="Toggle color theme">◐</button>
+  </nav>
+
+  <header class="lib-head">
+    <h1>Added</h1>
+    <p class="meta" id="meta">Loading…</p>
+  </header>
+
+  <div class="ctl add-ctl" id="ctl">
+    <input id="q" type="search" placeholder="Search games" aria-label="Search games">
+    <select id="fs" aria-label="Service"><option value="">Both services</option><option value="xbox">Game Pass</option><option value="ps">PS Plus</option></select>
+  </div>
+
+  <main>
+    <section id="added" class="metro" aria-label="Games added, newest first"></section>
+    <p class="empty" id="empty" hidden>Nothing matches.</p>
+  </main>
+
+  <footer>Dates come from u/ABattleVet's Game Pass and PS Plus master lists. A dimmed game needs a higher tier than yours. Games that have since left are not listed.</footer>
+</div>
+
+<dialog id="detail" aria-labelledby="d-name">
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+  <div class="d-top">
+    <div class="d-cover" id="d-cover"></div>
+    <div>
+      <h2 id="d-name"></h2>
+      <p class="d-svc" id="d-svc"></p>
+          </div>
+  </div>
+  <div class="d-trailer" id="d-trailer" hidden></div>
+  <dl id="d-facts"></dl>
+</dialog>
+<script src="/swipe.js?v=5"></script>
+<script src="/sheet.js?v=3"></script>
+</body>
+</html>

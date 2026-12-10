@@ -11,7 +11,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import LIBRARY_FILE, OUTPUT_FILE, WEB_DIR, __version__, art
+from . import ADDED_FILE, LIBRARY_FILE, OUTPUT_FILE, WEB_DIR, __version__, art
 
 HOST, PORT = "127.0.0.1", 5006
 STALE_HOURS = 40  # the daily Steam job rebuilds data.json; older than this means a job is failing
@@ -59,6 +59,10 @@ class Handler(BaseHTTPRequestHandler):
             if not LIBRARY_FILE.exists():
                 return self._send(404, b'{"error": "no data yet"}', "application/json")
             return self._send(200, LIBRARY_FILE.read_bytes(), "application/json; charset=utf-8")
+        if path == "/added.json":
+            if not ADDED_FILE.exists():
+                return self._send(404, b'{"error": "no data yet"}', "application/json")
+            return self._send(200, ADDED_FILE.read_bytes(), "application/json; charset=utf-8")
         if path.startswith(art.URL_PREFIX):
             name = path[len(art.URL_PREFIX):]
             f = art.ART_DIR / name

@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 from datetime import date, datetime
 
-from . import LIBRARY_FILE, OUTPUT_FILE, STATE_DIR, load_config, store
+from . import ADDED_FILE, LIBRARY_FILE, OUTPUT_FILE, STATE_DIR, load_config, store
+from . import added as added_mod
 from . import library as library_mod
 from . import ratings as ratings_mod
 from . import taste as taste_mod
@@ -118,20 +119,26 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
     notes.append(titles_mod.reconcile(db, sh, fc, cfg, ps["games"] if ps else ()))
     arrived = store.arrivals(db, cfg["alerts"]["arrival_days"]) if kind == "ingest" and cfg["alerts"]["arrivals"] else []
     data = assemble(cfg, sh, fc, steam_mod.load(db), today, as_of, ps, psn_mod.load(db, cfg), arrived,
-                    sheet_mod.scores(db), played_mod.load(db, cfg))
+                    sheet_mod.scores(db), played_mod.load(db, cfg),
+                    {s: sheet_mod.load_rows(db, s)[0] for s in ("xbox", "playstation")})
     before = db.total_changes
     if sync_steam or fill:  # network lookups only on ingest, steam and fill; build shows what is already cached
         notes.append(art_mod.fetch(db, art_mod.wanted(data), cfg))
     art_mod.attach(data, art_mod.load(db))
     if sync_steam or fill:
-        notes.append(ratings_mod.fetch(db, ratings_mod.wanted(data["library"]), cfg))
+        known = {r["key"] for r in data["library"]}  # plus the dated arrivals no catalogue holds yet
+        coming = [r for r in data["added"] if r["key"] not in known]
+        notes.append(ratings_mod.fetch(db, ratings_mod.wanted(data["library"] + coming), cfg))
     if fill and db.total_changes == before:  # nothing was due: leave the published files and the run log alone
         data["notes"] = notes
         return data
-    ratings_mod.attach(data["library"], ratings_mod.load(db, ratings_mod.settings(cfg)["min_reviews"]))
+    rated = ratings_mod.load(db, ratings_mod.settings(cfg)["min_reviews"])
+    ratings_mod.attach(data["library"], rated)
+    ratings_mod.attach(data["added"], rated)
     ratings_mod.attach_trailers(data, ratings_mod.trailers(db))
     data["taste"] = taste_mod.attach(data["library"], cfg)  # needs the Steam scores above
     library_mod.annotate(data["one_service"], data["library"])
+    added_mod.annotate(data["added"], data["library"])
     base_at, base = store.baseline(db, kind)
     _apply_deltas(data, base_at, base)
     # what the push alerts on: verified leavers the previous ingest didn't have
@@ -153,9 +160,12 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
     # the library is its own file: the leaving page doesn't need to download it
     lib = data.pop("library")
     unmatched = data.pop("played_unmatched")  # your notes' titles: printed by `played`, never published
+    recent = data.pop("added")  # its own file too, for /added
     for path, body, indent in ((LIBRARY_FILE, {"generated_at": data["generated_at"], "ps_tier": data["one_service"]["ps_tier"],
                                                "gp_tier": data["sources"]["gp_tier"].title(),
-                                               "play": data["play"], "taste": data["taste"], "rows": lib}, None), (OUTPUT_FILE, data, 1)):
+                                               "play": data["play"], "taste": data["taste"], "rows": lib}, None),
+                               (ADDED_FILE, {"generated_at": data["generated_at"], "months": cfg["added"]["months"],
+                                             "taste": data["taste"], "rows": recent}, None), (OUTPUT_FILE, data, 1)):
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(body, indent=indent, separators=(",", ":") if indent is None else None), encoding="utf-8")
         tmp.replace(path)
@@ -194,6 +204,7 @@ def push(data: dict, cfg: dict) -> str:
         return "push skipped: Pharos not found"
     today = date.fromisoformat(data["today"])
     link = {"url": p["url"], "url_title": "Open the radar"} if p.get("url") else {}
+    added_link = {"url": p["url"].rstrip("/") + "/added", "url_title": "See what was added"} if p.get("url") else {}
     out = []
     if new:
         result = pharos.send(*leaver_alert(new, today), source="harbinger", channel="digest", **link)
@@ -206,7 +217,7 @@ def push(data: dict, cfg: dict) -> str:
             store.mark_alerts(store.connect(), due)
         out.append(f"queue {result.status}")
     if arrived:
-        result = pharos.send(*arrival_alert(arrived), source="harbinger", channel="digest", **link)
+        result = pharos.send(*arrival_alert(arrived), source="harbinger", channel="digest", **added_link)
         if pharos.delivered(result.status):
             store.mark_arrivals(store.connect(), arrived)
         out.append(f"arrivals {result.status}")

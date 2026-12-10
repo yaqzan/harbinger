@@ -71,6 +71,9 @@ ubisoft_note = "Ubisoft games joining with price increase"
 retro_note = "Retro Classics"
 ea_note = "Joined EA Play"
 
+[added]
+months = 6   # how far back the Added page lists what joined Game Pass or PS Plus
+
 [gamepass]
 # Your Game Pass tier: essential | premium | ultimate. Each includes the tiers below it: Ultimate
 # has every game, Premium everything except the Ultimate-only games, Essential its small catalogue.

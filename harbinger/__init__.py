@@ -22,6 +22,7 @@ LOCAL_CONFIG_FILE = ROOT / "config.local.toml"
 TITLES_FILE = PKG_DIR / "titles.toml"
 OUTPUT_FILE = STATE_DIR / "data.json"
 LIBRARY_FILE = STATE_DIR / "library.json"  # every game on a service or in your libraries, for /library
+ADDED_FILE = STATE_DIR / "added.json"  # what joined a service lately, for /added
 
 
 def _merge(base: dict, over: dict) -> dict:

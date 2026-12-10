@@ -259,6 +259,8 @@ def wanted(data: dict) -> dict[str, str]:
     # the library page, after everything that can leave soon
     for r in sorted(data.get("library", []), key=lambda r: -(r.get("mc") or 0)):
         out.setdefault(r["key"], r["game"])
+    for r in data.get("added", []):
+        out.setdefault(r["key"], r["game"])
     return out
 
 
@@ -266,7 +268,7 @@ def rows(data: dict) -> list[dict]:
     """Every game row the page can show a cover or trailer on."""
     out = [r for s in ("confirmed", "queue", "watchlist", "owned") for r in data.get(s, [])]
     one = data.get("one_service", {})
-    return out + one.get("rows", []) + one.get("backups", []) + data.get("library", [])
+    return out + one.get("rows", []) + one.get("backups", []) + data.get("library", []) + data.get("added", [])
 
 
 def attach(data: dict, art: dict[str, str]) -> None:

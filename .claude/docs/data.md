@@ -96,6 +96,21 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
 - Rows get an `art` path; the board draws it as the row's poster, the Library as its tile (`cover` in `web/harbinger.js`),
   a titled placeholder when missing. `wanted` asks soonest exit first, backups included.
 
+## Added page (`added.py`; `/added`, owner 2026-12-10)
+
+- Timeline of what joined Game Pass or PS Plus in the last `[added] months`, plus dated Coming
+  Soon games, from the day-exact `added` / `premium_added` / `essential_added` of the master
+  lists. Month-only dates are left out, and so are games that have since left.
+- A game reaching a cheaper Game Pass tier later gets a second row that day ("Now on Premium"):
+  that is what the arrivals push reports. Tiers above yours are listed dimmed. PC-only and (without
+  `vr`) VR-only rows are left out.
+- Written to `state/added.json`; scores, art, trailer and exit date are borrowed from the library
+  row (`added.annotate`). `web/added.js` draws it with the board's `.m-*` CSS, landing on today with
+  coming games peeking above. The arrivals push links here (`[push] url` + `/added`).
+- Tabs are Board, Added, Library (`web/swipe.js` `PAGES`). Platform logos live in `web/logos.js`.
+- The status-bar inset is `--sat` (`harbinger.css`); a swiped-in frame reads `env()` as 0, so each
+  page's head script copies the parent's value.
+
 ## Library page (`library.py`, `ratings.py`; `/library`)
 
 - `library.rows()` merges everything into one row per game: Game Pass console (Active / Leaving

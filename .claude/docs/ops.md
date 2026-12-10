@@ -3,7 +3,7 @@
 Standard machine pattern (GameNight/Arbiter): one port, own tunnel, 5-min watchdog.
 
 - **Server**: `py -3.11 -u -m harbinger serve`, stdlib ThreadingHTTPServer on 127.0.0.1:5006.
-  Serves `web/` (`/library` is `library.html`), `/data.json` and `/library.json` (from `harbinger/state/`), `/art/<file>` and `/api/health`. GET/HEAD only,
+  Serves `web/` (`/library` is `library.html`, `/added` is `added.html`), `/data.json`, `/library.json`, `/added.json` (from `harbinger/state/`), `/art/<file>` and `/api/health`. GET/HEAD only,
   everything no-cache, path traversal refused (tested 2026-10-09).
   `/api/health` answers 200 whenever the server is up (the watchdog restarts on anything else);
   `stale: true` means data.json is over 40 h old, i.e. the scheduled jobs are failing.
@@ -43,7 +43,7 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, 5-min watchd
     `[alerts] arrival_days` (7), so a manual ingest without `--push` doesn't swallow them; sent
     (service, key, stint) latch in `arrival_alert` on `pharos.delivered()`. First import of a
     sheet is a baseline (no changes). `store.arrivals` + `build.new_arrivals` + `arrival_alert`;
-    `[alerts] arrivals = false` turns it off.
+    `[alerts] arrivals = false` turns it off. Links to `/added`.
   - New leavers: verified leavers the previous ingest didn't list (owned excluded; no previous
     ingest = no push), and not already pushed: (key, wave) latches in `leaver_alert` on `pharos.delivered()`, because
     the forecast subagent lists a game on some runs and not others (Football Manager 26 Console Edition pushed 4x,

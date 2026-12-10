@@ -1,4 +1,4 @@
-"""Phone-width check for web/: loads both pages at phone sizes and fails on layout faults.
+"""Phone-width check for web/: loads every page at phone sizes and fails on layout faults.
 
     py -3.11 ops/mobile_check.py [--base http://127.0.0.1:5006] [--shots DIR]
 
@@ -91,6 +91,8 @@ STATES = [
     ("leaving-filters", [go("/"), filters]),
     # last per page: the switch is remembered for the rest of the context
     ("leaving-played", [go("/"), filters, click("label:has(#sp)")]),
+    ("added", [go("/added")]),
+    ("added-detail", [go("/added"), click("#added .m-row")]),
     ("library-grid", [go("/library")]),
     ("library-grid-detail", [go("/library"), click("#grid .tile")]),
     ("library-filters", [go("/library"), filters]),

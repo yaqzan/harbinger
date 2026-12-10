@@ -8,7 +8,7 @@ from __future__ import annotations
 import difflib
 from datetime import date
 
-from . import library, model, played, plus
+from . import added, library, model, played, plus
 from .forecast import for_model
 from .sheet import PREFERRED, Game, Sheet, gp_rank, norm, sequel_gap
 from .titles import Matcher, ps_matcher
@@ -737,7 +737,7 @@ def queue_alert(rows: list[dict], today: date, show: int = 4) -> tuple[str, str]
 
 def assemble(cfg: dict, sheet: Sheet, forecast: dict, steam: dict, today: date, as_of: date,
              ps: dict | None = None, psn: dict | None = None, arrivals: list[dict] | None = None,
-             scores: dict | None = None, marks: list[dict] | None = None) -> dict:
+             scores: dict | None = None, marks: list[dict] | None = None, recent: dict | None = None) -> dict:
     # The board and the leaving list see your tiers only; the library keeps every tier (`cx_all`)
     # and labels each game with the tier that has it.
     gp_tier = str(cfg.get("gamepass", {}).get("tier", "premium")).lower()
@@ -788,6 +788,7 @@ def assemble(cfg: dict, sheet: Sheet, forecast: dict, steam: dict, today: date, 
         "one_service": one,
         "library": library.rows(cx_all, side_all, steam, psn, one, scores, marks, unmatched),
         "played_unmatched": unmatched,  # marks on no game here; run() prints them, never writes them
+        "added": added.rows(recent, cfg, today, set(cx_all.owned), side_all.owned) if recent else [],
         "sources": {
             "gp_tier": gp_tier,
             "sheet_fetched": sheet.fetched,
