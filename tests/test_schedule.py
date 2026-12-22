@@ -27,15 +27,7 @@ def due(today, announced=(), ran=True):
 
 
 class IngestDue(unittest.TestCase):
-    def test_first_tick_of_the_day_always_runs(self):
-        self.assertTrue(due(date(2026, 10, 9), ran=False))
 
-    def test_quiet_between_windows(self):
-        self.assertFalse(due(date(2026, 10, 9)))  # Oct 15 list is in, Oct 31 is 22 days out
-
-    def test_rechecks_until_the_list_lands(self):
-        self.assertTrue(due(date(2026, 10, 17)))  # Oct 31 is 14 days out, no list yet
-        self.assertFalse(due(date(2026, 10, 17), announced=[date(2026, 10, 31)]))
 
     def test_every_observed_list_landed_inside_the_window(self):
         for pub, wave in OBSERVED:

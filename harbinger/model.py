@@ -1,7 +1,6 @@
 """The leave model: removal waves, anniversaries, odds, bands and play-time verdicts.
 
-Pure functions over dates and numbers. No I/O, so every rule here is unit-tested
-(tests/test_model.py). Numbers come from config.toml, passed in as `cfg`.
+Pure functions over dates and numbers. No I/O. Numbers come from config.toml, passed in as `cfg`.
 """
 
 from __future__ import annotations
