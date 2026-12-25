@@ -12,6 +12,7 @@ the run; when only the store refuses (Metacritic, trailers, title search), revie
 
 from __future__ import annotations
 
+import http.client
 import json
 import sqlite3
 import time
@@ -147,7 +148,7 @@ def _live(url: str) -> bool:
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status == 200 and r.headers.get("Content-Type", "").startswith("video/")
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         return False
 
 

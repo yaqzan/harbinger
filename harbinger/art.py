@@ -126,8 +126,8 @@ def steam_search(name: str) -> int | None:
     name = clean(name)
     try:
         body, _ = _get(STEAM_SEARCH.format(q=urllib.parse.quote(name)))
-        items = json.loads(body).get("items", [])
-    except (urllib.error.URLError, OSError, ValueError):
+        items = json.loads(body).get("items") or []
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
         return None
     want = norm(name)
     for it in items:
@@ -140,8 +140,8 @@ def microsoft_art(name: str) -> tuple[bytes, str] | None:
     name = clean(name)
     try:
         body, _ = _get(MS_SEARCH.format(q=urllib.parse.quote(name)))
-        groups = json.loads(body).get("Results", [])
-    except (urllib.error.URLError, OSError, ValueError):
+        groups = json.loads(body).get("Results") or []
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
         return None
     want = norm(name)
     for grp in groups:
