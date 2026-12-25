@@ -2,7 +2,7 @@
 
 import sqlite3
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 
 from harbinger import ratings
@@ -28,6 +28,20 @@ class Ratings(unittest.TestCase):
             note = ratings.fetch(self.db, [("a", "A", 1, False), ("b", "B", 2, False)], self.cfg, NOW)
         self.assertEqual(note, "ratings: 0 rated, 0 not on Steam, Steam stopped answering, 2 left for the next run")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM steam_rating").fetchone()[0], 0)
+
+    def test_a_silent_steam_outage_pushes_once(self):
+        """Steam switched the review address off on 2026-10-22 and nothing said so for two months."""
+        pharos = mock.Mock()
+        for answer in (None, (None, None)):  # refused, or answered with nothing for every game
+            self.setUp()
+            pharos.reset_mock()
+            todo = [(str(i), str(i), i, False) for i in range(1, 400)]
+            with mock.patch.object(ratings, "summary", return_value=answer):
+                for hour in range(24 * 6):
+                    now = NOW + timedelta(hours=hour)
+                    ratings.fetch(self.db, todo, {"ratings": {"budget": 120, "pause_s": 0}}, now)
+                    ratings.alert(self.db, {}, pharos, now)
+            self.assertEqual(pharos.send.call_count, 1, answer)
 
 
 if __name__ == "__main__":

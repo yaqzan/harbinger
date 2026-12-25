@@ -18,6 +18,7 @@ by a hash of the key, and are shrunk with Pillow when it is installed (optional)
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import json
 import re
@@ -70,8 +71,11 @@ def clean(name: str) -> str:
 
 def _get(url: str, timeout: int = 20) -> tuple[bytes, str]:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read(), r.headers.get("Content-Type", "")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(), r.headers.get("Content-Type", "")
+    except http.client.HTTPException as e:  # an answer cut off half way is not an OSError and ended the whole ingest
+        raise OSError(f"broken answer: {e!r}") from e
 
 
 def _image(url: str) -> tuple[bytes, str] | None:

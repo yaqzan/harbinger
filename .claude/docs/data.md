@@ -129,9 +129,10 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
   `library.json`. Ratings fetch order: games that can leave, then your Steam games, then the rest.
 - Where it lives (no Venn): one icon button per place (Game Pass, PS Plus when `ps_tier` is set, Steam, PlayStation library; the two owned places carry a small tag so the two PlayStation icons differ); a tap cycles Any, Has (glows, + mark), Not (red, − mark). Count and name are in the tooltip/aria-label; a long press or right click sets this place Has and the rest Not ("only"). Several Has match all or any (`#mode`, shown as Any/All). Stored as `harbinger.lib.svc` / `mode`. A small "tiers" toggle (`#tgl`) opens `#tiers`, a row of Essential / Premium / Ultimate and Essential / Extra / Premium chips with counts (rows' `gpt` / `pst`, your plan dashed; stored `harbinger.lib.tiers`); tiles above your plan dim. The "Narrow to" toggles are the same pill family.
 - **Steam reviews** (`ratings.py`, table `steam_rating`, one row per library key): appid from your
-  Steam library, else exact-title Steam store search (same strict rule as art); then the public
-  appreviews summary. Owned games first. `[ratings] budget` per ingest, `refresh_days`, a game with
-  no Steam app retried after `retry_days`; HTTP trouble ends the run and keeps what's cached.
+  Steam library, else exact-title Steam store search (same strict rule as art); then the review
+  summary from `IUserReviewsService/GetAppReviews` (no key; `input_json`, answer under `response`; it replaced the store's
+  `appreviews` on 2026-10-22). An app Steam has no summary for keeps its old score and doesn't end the run. Owned games first. `[ratings] budget` per ingest, `refresh_days`, a game with
+  no Steam app retried after `retry_days`; HTTP trouble keeps what's cached and cools down (ops.md).
   Under `min_reviews` (10) a game shows no score. First fill takes a few daily runs.
 - **Trailers** (`steam_rating.trailer`, `trailer_poster`, `trailer_checked_at`): the same appdetails call that
   finds Metacritic (`filters=metacritic,movies`, `ratings.details`). The API lists only HLS/DASH streams now,
@@ -145,13 +146,13 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
   trailer, else toggles sound; that is the only control. Nothing is downloaded or cached on this box.
 - **Backfill**: `py -3.11 -m harbinger steam --backfill` (or `ingest --backfill`) sets `retry_days` 0 and no
   budget for art and ratings and ignores the cooldown, so every miss is retried now; a push-back from Steam
-  still ends the run early and stamps the cooldown. It prints what is still missing. `harbinger fill` is the
-  quiet version the 20-minute task runs (`__main__.paced`); see ops.md. A cover or Steam app a store spells differently goes in `titles.toml` `[art]`.
+  still stops those calls and stamps the cooldown. It prints what is still missing. `harbinger fill` is the
+  quiet version the hourly task runs (`__main__.paced`); see ops.md. A cover or Steam app a store spells differently goes in `titles.toml` `[art]`.
 - **Where each score comes from** (a game's own catalogue row first, then the next): Metacritic =
   Game Pass sheet, PS Plus sheet, any other sheet row for the title (`sheet.scores`: removed games,
   other tiers, Games with Gold), then Steam's store copy (`appdetails` filters=metacritic, only asked
   for games still without one, cached in `steam_rating.metacritic`). PlayStation user score = the PS
-  sheet's User score, any row. Steam reviews = appreviews. Nothing else is scraped.
+  sheet's User score, any row. Steam reviews = GetAppReviews. Nothing else is scraped.
 - **For you** (`taste.py`, field `taste`, gold ★ chip after the audience score on board, tiles and
   detail; a Library sort): the stars you'd likely give a game, 1-5. Refitted every build on the
   library rows that carry your note stars: `stars = a + b*blend + c*ln(hours to 100%)`, blend =

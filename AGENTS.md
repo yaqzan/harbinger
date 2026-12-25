@@ -33,7 +33,8 @@ Steam account and watched games, and runs it. The owner's instance is https://ha
 - `py -3.11 -m unittest`: tests (title matching, sheet and Steam imports, played marks, alerts, the ingest window).
   Tests load the shared config only (`load_config(local=None)`).
 - `C:\Development\server.ps1 start|status|logs -Service harbinger`: server (:5006) + tunnel
-- `ops\windows\install-tasks.ps1 -Controller C:\Development\server.ps1`: watchdog + ingest ticks
+- `ops\windows\install-tasks.ps1 -NoWatchdog`: ingest + fill tasks (the shared "Sites Watchdog",
+  `C:\Development\Spore\ops\sites_watchdog.ps1`, restarts server and tunnel here)
 
 ## Invariants
 

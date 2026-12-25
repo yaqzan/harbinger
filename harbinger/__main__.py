@@ -69,7 +69,7 @@ def _ps(db, cfg: dict) -> dict | None:
 
 def paced(cfg: dict, *, backfill: bool = False, fill: bool = False) -> dict:
     """cfg with the cover and rating fetches set for a backfill (every miss now, no cap, cooldown
-    ignored) or a fill (small batches, one call a second, so a 20-minute task never trips Steam)."""
+    ignored) or a fill (small batches, one call a second, so the hourly task never trips Steam)."""
     over = {}
     if backfill:
         over = {"art": {"retry_days": 0, "budget": 100000},
@@ -129,6 +129,8 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
         known = {r["key"] for r in data["library"]}  # plus the dated arrivals no catalogue holds yet
         coming = [r for r in data["added"] if r["key"] not in known]
         notes.append(ratings_mod.fetch(db, ratings_mod.wanted(data["library"] + coming), cfg))
+        if pushed := ratings_mod.alert(db, cfg, _pharos(cfg) if cfg.get("push", {}).get("enabled", True) else None):
+            notes.append(pushed)
     if fill and db.total_changes == before:  # nothing was due: leave the published files and the run log alone
         data["notes"] = notes
         return data

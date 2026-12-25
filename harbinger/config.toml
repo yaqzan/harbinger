@@ -129,7 +129,7 @@ retry_days = 14   # look again for a game nothing had art for
 max_px = 240      # longest side kept, when Pillow is installed
 pause_s = 0.2     # between lookups
 
-# Steam user review scores on the library page (public appreviews, no key).
+# Steam user review scores on the library page (public IUserReviewsService, no key).
 [ratings]
 enabled = true
 budget = 250        # games rated per ingest (a first run fills in over a few days)
@@ -137,6 +137,9 @@ refresh_days = 30   # re-read a rating this often
 retry_days = 14     # look again for a game with no Steam app
 pause_s = 0.3       # between calls
 min_reviews = 10    # fewer reviews than this show no score
+cooldown_hours = 3      # wait this long after Steam refuses a call, doubled each time nothing gets through
+cooldown_max_hours = 24
+stall_days = 3          # push once when no score has come through for this long
 
 [taste]
 # "For you": a 1-5 guess at the stars you'd give a game, a line fitted on the games you rated

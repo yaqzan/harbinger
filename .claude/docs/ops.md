@@ -1,6 +1,6 @@
 # Ops
 
-Standard machine pattern (GameNight/Arbiter): one port, own tunnel, 5-min watchdog.
+Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared watchdog.
 
 - **Server**: `py -3.11 -u -m harbinger serve`, stdlib ThreadingHTTPServer on 127.0.0.1:5006.
   Serves `web/` (`/library` is `library.html`, `/added` is `added.html`), `/data.json`, `/library.json`, `/added.json` (from `harbinger/state/`), `/art/<file>` and `/api/health`. GET/HEAD only,
@@ -16,17 +16,20 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, 5-min watchd
   (backup `server.ps1.bak-harbinger`).
 - **Tunnel**: `harbinger`, created 2026-10-09. Config `ops/cloudflared-config.yml` is gitignored
   (holds the UUID and hostname); the repo ships `cloudflared-config.example.yml`.
-- **Tasks** (`ops/windows/install-tasks.ps1 -Controller C:\Development\server.ps1`):
-  - "Harbinger Watchdog" every 5 min (unelevated falls back to schtasks, no at-logon trigger).
+- **Tasks** (`ops/windows/install-tasks.ps1 -NoWatchdog` on this machine):
+  - Restarts: this machine's shared "Sites Watchdog" (`C:\Development\Spore\ops\sites_watchdog.ps1`). Without `-NoWatchdog` the
+    installer also registers "Harbinger Watchdog" (every 5 min), for anyone running Harbinger alone.
   - "Harbinger Ingest" fires at 06:30, 09:30, 12:30, 15:30, 18:30 local (this box is Eastern; a fork elsewhere should shift them) with `--if-due`
     (`harbinger/schedule.py`): the first tick each day always runs; later ticks run only while a
     wave is inside `[waves] notice_window` without its list. Once the list is in, they go quiet.
     It syncs Steam too, so the old "Harbinger Steam" task is gone (the installer deletes it).
-  - "Harbinger Fill" every 20 min: `harbinger fill` (`run-job.ps1 -Job fill`) finishes the covers, Steam
+  - "Harbinger Fill" every hour: `harbinger fill` (`run-job.ps1 -Job fill`) finishes the covers, Steam
     scores and trailers ingest queued, 40 covers + 120 ratings a run at one call a second. A run with
-    nothing due writes nothing (compares `db.total_changes`). Steam pushing back (any failed rating or
-    appdetails call) stamps `fill_state.cooldown_until` +1 h (`[ratings] cooldown_hours`); every run,
-    ingest included, then skips ratings until it passes. A failed fill does not page. Ingest still
+    nothing due writes nothing (compares `db.total_changes`). A failed review call
+    ends the run; a refusing store (Metacritic, trailers, title search) only ends the store calls. Either cools down 3 h, doubled for each run in a row that gets nothing through, up to 24 h (`[ratings]
+    cooldown_hours` / `cooldown_max_hours`, `fill_state`); every run, ingest included, skips ratings until then. No score for
+    `stall_days` (3) = one push (`ratings.alert`): Steam switched the old review address off on 2026-10-22 and nobody
+    noticed until 2026-12-25, because the store page it now serves read as "throttled". A failed fill does not page. Ingest still
     owns discovery: fill never imports a sheet or syncs Steam.
     Each run that works costs one forecast subagent call (~90 s).
     **Why these times:** the official list goes up in the Xbox app ("Leaving soon") and Xbox Wire,

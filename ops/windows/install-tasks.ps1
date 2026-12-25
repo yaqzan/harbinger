@@ -4,19 +4,20 @@
 #                         always runs; later ticks run only while a leaving list is expected
 #                         ([waves] notice_window). Pushes only newly confirmed leavers.
 #                         Lists have landed 05:15-17:00 Eastern (.claude/docs/ops.md).
-#   "Harbinger Fill"      every 20 min: `harbinger fill` finishes covers, Steam scores and trailers
-#                         the ingest queued (120 games a run, one call a second, backs off for an
-#                         hour when Steam pushes back); a run with nothing due writes nothing.
+#   "Harbinger Fill"      every hour: `harbinger fill` finishes covers, Steam scores and trailers
+#                         the ingest queued (120 games a run, one call a second, backs off for
+#                         hours when Steam pushes back); a run with nothing due writes nothing.
 # It also removes the old "Harbinger Steam" task: the daily ingest syncs Steam itself.
 #
-# This machine:  .\install-tasks.ps1 -Controller C:\Development\server.ps1
+# This machine:  .\install-tasks.ps1 -NoWatchdog   (one shared watchdog covers every site here)
 # Times are the machine's local time (Eastern here, so America/Toronto).
 # Register-ScheduledTask can need elevation; the watchdog falls back to schtasks unelevated.
 param(
     [int]$Port = 5006,
     [string]$Tunnel = 'harbinger',
     [string]$Controller = '',
-    [string]$Python = 'python'
+    [string]$Python = 'python',
+    [switch]$NoWatchdog
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,7 +37,7 @@ if ($Python -ne 'python') { $wdArgs += @('-Python', $Python) }
 if ($Controller) { $wdArgs += @('-Controller', (Resolve-Path $Controller).Path) }
 $wdLine = "//B //Nologo `"$vbs`" " + (Quote (@('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watchdog) + $wdArgs))
 
-try {
+if (-not $NoWatchdog) { try {
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $wdLine
     $triggers = @(
         (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
@@ -55,7 +56,7 @@ try {
     schtasks /create /tn "Harbinger Watchdog" /sc minute /mo 5 /tr "wscript.exe $wdLine" /f
     if ($LASTEXITCODE -ne 0) { throw "schtasks fallback failed with exit code $LASTEXITCODE" }
     Write-Host 'Registered task: Harbinger Watchdog (every 5 min, current user)'
-}
+} }
 
 # XML rather than schtasks /sc daily for StartWhenAvailable (a missed tick runs once the
 # machine is back) and the 1 h time limit.
@@ -99,7 +100,7 @@ $fillXml = @"
   <RegistrationInfo><Description>Harbinger: paced fill of covers, Steam scores and trailers</Description></RegistrationInfo>
   <Triggers>
     <TimeTrigger>
-      <Repetition><Interval>PT20M</Interval><Duration>P3650D</Duration><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
+      <Repetition><Interval>PT1H</Interval><Duration>P3650D</Duration><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
       <StartBoundary>${day}T00:10:00</StartBoundary><Enabled>true</Enabled>
     </TimeTrigger>
   </Triggers>
@@ -121,7 +122,7 @@ $fillPath = Join-Path $env:TEMP 'harbinger-fill-task.xml'
 schtasks /create /tn "Harbinger Fill" /xml $fillPath /f
 if ($LASTEXITCODE -ne 0) { throw "Harbinger Fill: schtasks exit $LASTEXITCODE" }
 Remove-Item $fillPath -ErrorAction SilentlyContinue
-Write-Host 'Registered task: Harbinger Fill (every 20 min)'
+Write-Host 'Registered task: Harbinger Fill (every hour)'
 
 schtasks /query /tn "Harbinger Steam" 2>$null | Out-Null
 if ($LASTEXITCODE -eq 0) {

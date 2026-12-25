@@ -2,7 +2,7 @@
 #   -Job ingest  --if-due: sheet + forecast subagent + Steam + rebuild when due; pushes newly confirmed leavers
 #   -Job steam   Steam progress + rebuild from cached inputs (manual)
 #   -Job fill    covers, Steam scores and trailers still due, in small paced batches; exits
-#                quietly when nothing is due or Steam asked us to wait (every 20 min, no page on failure)
+#                quietly when nothing is due or Steam asked us to wait (every hour, no page on failure)
 # A failed run pages through Pharos (if it sits next to this repo, or -PharosModule points at it)
 # so a dead schedule doesn't go unnoticed.
 param(
