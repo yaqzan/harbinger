@@ -33,7 +33,7 @@ INSTALL.md from the top. Run the check at the end of each step, and stop to ask 
 ```powershell
 git clone https://github.com/yaqzan/harbinger
 cd harbinger
-py -3.11 -m harbinger ingest --no-forecast    # about ten minutes, and silent until it's done
+py -3.11 -m harbinger ingest --no-forecast    # about ten minutes
 py -3.11 -m harbinger serve                   # http://127.0.0.1:5006
 ```
 
@@ -121,3 +121,7 @@ tests/        py -3.11 -m unittest
 
 I build this with coding agents. [AGENTS.md](AGENTS.md) is where they start, and the docs in `.claude/` are the project's
 memory.
+
+## License
+
+MIT

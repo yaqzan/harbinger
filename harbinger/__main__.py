@@ -7,7 +7,7 @@ show     print the current summary
 titles   re-match titles across sources and list the weak matches and near misses
 changes  what the last sheet imports changed (--game narrows it)
 played   re-read your played notes and rebuild; `played "Title" played|playing|dropped|unplayed|auto` marks one
-serve    the public page on 127.0.0.1:5006
+serve    the public page on 127.0.0.1:5006 (--port for another one)
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from datetime import date, datetime
 
-from . import ADDED_FILE, LIBRARY_FILE, OUTPUT_FILE, STATE_DIR, load_config, store
+from . import ADDED_FILE, LIBRARY_FILE, OUTPUT_FILE, STATE_DIR, load_config, progress, store
 from . import added as added_mod
 from . import library as library_mod
 from . import ratings as ratings_mod
@@ -33,6 +33,7 @@ from . import steam as steam_mod
 from . import titles as titles_mod
 from .build import alerts_due, arrival_alert, assemble, leaver_alert, new_leavers, queue_alert
 from .schedule import ingest_due
+from .serve import PORT, serve
 
 
 def _wanted(data: dict) -> set[str]:
@@ -87,6 +88,7 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
     notes = []
     db = store.connect()
     if fetch:
+        progress("downloading the spreadsheets")
         notes.append(sheet_mod.ingest(db, cfg))
         if sheet_mod.sheet_id(cfg, "playstation"):
             notes.append(sheet_mod.ingest(db, cfg, "playstation"))
@@ -100,6 +102,7 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
     else:
         fc = fc_mod.load()
     if sync_steam:
+        progress("syncing Steam and PlayStation, if connected")
         # Achievements for what the page shows plus every played Steam game still on Game Pass
         draft = assemble(cfg, sh, fc, {"games": {}}, today, as_of)
         keys = _wanted(draft) | {g.key for g in sh.games if g.status in ("Active", "Leaving Soon")}
@@ -123,11 +126,13 @@ def run(kind: str, *, fetch: bool, refresh_forecast: bool, sync_steam: bool, tod
                     {s: sheet_mod.load_rows(db, s)[0] for s in ("xbox", "playstation")})
     before = db.total_changes
     if sync_steam or fill:  # network lookups only on ingest, steam and fill; build shows what is already cached
+        progress("getting covers")
         notes.append(art_mod.fetch(db, art_mod.wanted(data), cfg))
     art_mod.attach(data, art_mod.load(db))
     if sync_steam or fill:
         known = {r["key"] for r in data["library"]}  # plus the dated arrivals no catalogue holds yet
         coming = [r for r in data["added"] if r["key"] not in known]
+        progress("getting scores and trailers")
         notes.append(ratings_mod.fetch(db, ratings_mod.wanted(data["library"] + coming), cfg))
         if pushed := ratings_mod.alert(db, cfg, _pharos(cfg) if cfg.get("push", {}).get("enabled", True) else None):
             notes.append(pushed)
@@ -286,11 +291,11 @@ def main(argv=None) -> int:
                     help="ingest: skip unless it's the first run today or a leaving list is expected (scheduled task)")
     ap.add_argument("--backfill", action="store_true",
                     help="steam/ingest: retry every game with no cover, Steam score or trailer now, with no per-run cap")
+    ap.add_argument("--port", type=int, default=PORT, help=f"serve: listen on this port (default {PORT})")
     ap.add_argument("--today", type=date.fromisoformat, help="score as of this date (testing)")
     a = ap.parse_args(argv)
     if a.command == "serve":
-        from .serve import serve
-        serve()
+        serve(port=a.port)
         return 0
     if a.command == "titles":
         cfg = load_config()
@@ -341,6 +346,8 @@ def main(argv=None) -> int:
             print(" -", line)
     if a.command == "ingest" and a.push:
         print(" -", push(data, load_config()))
+        if not a.no_forecast and fc_mod.FORECAST_FILE.exists() and not fc_mod.find_claude():
+            return 1  # Claude worked here before: fail the scheduled run so it pages
     return 0
 
 

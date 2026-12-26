@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import STATE_DIR
+from . import STATE_DIR, progress
 from .sheet import norm, strip_edition
 
 ART_DIR = STATE_DIR / "art"
@@ -223,7 +223,10 @@ def fetch(db: sqlite3.Connection, wanted: dict[str, str], cfg: dict, now: dateti
             or (cached[k][0] and not (ART_DIR / cached[k][0]).exists())]
     alias = aliases(cfg)
     got = miss = 0
-    for key, name in todo[: s["budget"]]:
+    batch = todo[: s["budget"]]
+    for i, (key, name) in enumerate(batch):
+        if i and i % 25 == 0:
+            progress(f"covers: {i} of {len(batch)}")
         found = resolve(db, key, name, alias.get(key) or alias.get(norm(name)))
         if found:
             source, body, ext = found

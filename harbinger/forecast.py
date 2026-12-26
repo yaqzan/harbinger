@@ -13,7 +13,7 @@ import subprocess
 import time
 from datetime import date, datetime
 
-from . import STATE_DIR
+from . import STATE_DIR, progress
 from .sheet import norm, resolve
 
 FORECAST_FILE = STATE_DIR / "forecast.json"
@@ -59,12 +59,12 @@ def months_for(waves: list[date]) -> list[str]:
     return sorted({f"{w.year:04d}-{w.month:02d}" for w in waves})
 
 
-def find_claude() -> str:
+def find_claude() -> str | None:
     for name in ("claude", "claude.exe", "claude.cmd"):
         path = shutil.which(name)
         if path:
             return path
-    raise RuntimeError("claude CLI not found on PATH")
+    return None
 
 
 def validate(data: dict) -> dict:
@@ -82,7 +82,11 @@ def validate(data: dict) -> dict:
 
 
 def refresh(today: date, waves: list[date], timeout: int = 900) -> tuple[dict, str]:
-    """Run the subagent. Returns (forecast, status note). Keeps the old file on failure."""
+    """Run the subagent. Returns (forecast, status note). Keeps the old file on failure or without Claude Code."""
+    claude = find_claude()
+    if not claude:
+        return load(), "forecast skipped: Claude Code isn't on the PATH; kept the previous one"
+    progress("reading the leaving articles with Claude, usually a minute or two")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     workdir = RUNS_DIR / stamp
     workdir.mkdir(parents=True, exist_ok=True)
@@ -90,7 +94,7 @@ def refresh(today: date, waves: list[date], timeout: int = 900) -> tuple[dict, s
     prompt_path = workdir / "prompt.md"
     prompt_path.write_text(PROMPT.format(today=today.isoformat(), months=", ".join(months_for(waves)),
                                          out_path=out_path), encoding="utf-8")
-    cmd = [find_claude(), "-p", f'Read the file "{prompt_path}" and follow its instructions exactly.',
+    cmd = [claude, "-p", f'Read the file "{prompt_path}" and follow its instructions exactly.',
            "--allowedTools", "Read,Write,WebSearch,WebFetch", "--permission-mode", "acceptEdits"]
     t0 = time.time()
     try:

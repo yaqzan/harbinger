@@ -2,7 +2,8 @@
 
 Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared watchdog.
 
-- **Server**: `py -3.11 -u -m harbinger serve`, stdlib ThreadingHTTPServer on 127.0.0.1:5006.
+- **Server**: `py -3.11 -u -m harbinger serve [--port N]`, stdlib ThreadingHTTPServer on 127.0.0.1:5006.
+  `watchdog.ps1 -Port N` checks and starts it on that port.
   Serves `web/` (`/library` is `library.html`, `/added` is `added.html`), `/data.json`, `/library.json`, `/added.json` (from `harbinger/state/`), `/art/<file>` and `/api/health`. GET/HEAD only,
   everything no-cache, path traversal refused (tested 2026-10-09).
   `/api/health` answers 200 whenever the server is up (the watchdog restarts on anything else);
@@ -66,7 +67,9 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared w
   `web/icon.svg`, `web/apple-touch-icon.png` and `web/icon-512.png`; edit the grid and rerun, never
   hand-edit the outputs. Pharos builds its 128px push icon from `icon-512.png` (`icons/build_icons.py`).
 - **Forecast subagent**: `claude -p` with Read/Write/WebSearch/WebFetch, prompt and output under
-  `harbinger/state/forecast-runs/<stamp>/` (plus `agent-output.txt`). ~90 s.
+  `harbinger/state/forecast-runs/<stamp>/` (plus `agent-output.txt`). ~90 s. No `claude` on the PATH = the
+  ingest notes `forecast skipped`, keeps the last forecast and carries on.
+  Where a forecast was saved before, `ingest --push` then exits 1, so the scheduled job pages.
 - **PSN**: `PSN_NPSSO` env var (registry too), else `[playstation] npsso` in config.local.toml.
   Expires about every two months (it is a browser session; nothing can extend it): Pharos `ops`
   pushes "PlayStation sign-in expired" once, and "back" once a new one works. The page header's

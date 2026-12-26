@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import art
+from . import art, progress
 from .sheet import norm
 
 # replaced store.steampowered.com/appreviews on 2026-10-22: the old address now answers 200 with the store's home page
@@ -207,7 +207,10 @@ def fetch(db: sqlite3.Connection, wanted: list[tuple], cfg: dict, now: datetime 
     alias = art.aliases(cfg)
     done = miss = asked = scored = empty = 0
     stopped = store_refused = False
-    for _, _, key, name, appid, want_rev, want_mc, want_tr in todo[: s["budget"]]:
+    batch = todo[: s["budget"]]
+    for i, (_, _, key, name, appid, want_rev, want_mc, want_tr) in enumerate(batch):
+        if i and i % 25 == 0:
+            progress(f"scores and trailers: {i} of {len(batch)}")
         old = db.execute("SELECT appid, positive, total, checked_at, metacritic, mc_checked_at, trailer,"
                          " trailer_poster, trailer_checked_at FROM steam_rating WHERE key = ?", (key,)).fetchone()
         appid = appid or (old[0] if old else None)

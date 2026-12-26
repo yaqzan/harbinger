@@ -9,9 +9,9 @@ go on until it passes.
   `harbinger/config.toml` and don't put the user's details in tracked files.
 - `AGENTS.md` is for changing the code. Parts of it describe the author's own computer, so don't run its commands here.
 - **Ask user** marks a step that needs their choice, their account or their hands. Do the rest without asking.
-- Don't run `ingest` without `--no-forecast` before step 6. It starts Claude and uses the user's subscription, and it stops
-  with an error if Claude Code isn't installed.
-- `ingest` and `steam` can take ten minutes and print nothing until they finish. Run them in the background or with a long
+- Don't run `ingest` without `--no-forecast` before step 6. If Claude Code is installed, it starts Claude and uses the user's
+  subscription.
+- `ingest` and `steam` can take ten minutes. They print a line as they go. Run them in the background or with a long
   timeout, and never two at once.
 - Never change the address the server listens on (127.0.0.1).
 
@@ -75,11 +75,7 @@ This keeps running. Leave it open, or start it in the background.
 **Check:** http://127.0.0.1:5006/api/health answers with `"ok": true` and `"stale": false`, and http://127.0.0.1:5006 shows
 the board.
 
-Port 5006 taken? `serve` has no port option, but this starts it on another one:
-
-```powershell
-py -3.11 -c "from harbinger.serve import serve; serve(port=5016)"
-```
+Port 5006 taken? `py -3.11 -m harbinger serve --port 5016` starts it on another one.
 
 ## 3. Make it yours
 
@@ -146,14 +142,15 @@ With Claude Code, `ingest` also reads the official leaving notice and Pure Xbox'
 better. **Ask user** first, because every run uses some of their Claude subscription.
 
 It needs [Claude Code](https://claude.com/claude-code), signed in, with `claude` on the PATH: `claude --version` prints a
-version.
+version. Without it, `ingest` skips the articles and does the rest.
 
 ```powershell
 py -3.11 -m harbinger ingest
 ```
 
-**Check:** the output has `forecast refreshed in`. If it says `forecast refresh failed`, the page still works on the last
-forecast, and the newest folder in `harbinger/state/forecast-runs/` has Claude's output.
+**Check:** the output has `forecast refreshed in`. If it says `forecast skipped`, `claude` isn't on the PATH.
+If it says `forecast refresh failed`, the page still works on the last forecast, and the newest folder in
+`harbinger/state/forecast-runs/` has Claude's output.
 
 ## 7. Optional: publish it
 
@@ -165,7 +162,7 @@ It needs a domain on Cloudflare and `cloudflared`, which on Windows is `winget i
 1. **Ask user** to run `cloudflared tunnel login` and approve it in their browser.
 2. `cloudflared tunnel create harbinger`. It prints the tunnel's id and where it saved the credentials file.
 3. Copy `ops/cloudflared-config.example.yml` to `ops/cloudflared-config.yml`. Fill in the tunnel id, the path to the
-   credentials file, and the name the user wants, such as `radar.example.com`.
+   credentials file, and the name the user wants, such as `radar.example.com`. If the server isn't on port 5006, change the port too.
 4. `cloudflared tunnel --config ops/cloudflared-config.yml route dns <tunnel-id> radar.example.com`
 5. With the server running: `cloudflared tunnel --config ops/cloudflared-config.yml run harbinger`. This keeps running too.
 
@@ -175,8 +172,8 @@ It needs a domain on Cloudflare and `cloudflared`, which on Windows is `winget i
 
 Without this, run `py -3.11 -m harbinger ingest --no-forecast` whenever they want fresh lists. Once a day is plenty.
 
-On Windows, with step 6 working, scheduled tasks can do it. **Ask user** first: the daily run uses their Claude subscription,
-and on days when a leaving notice is due it can run up to five times. The tasks don't work without Claude Code.
+On Windows, scheduled tasks can do it. **Ask user** first: if Claude Code is installed, the daily run uses their Claude
+subscription, and on days when a leaving notice is due it can run up to five times.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ops\windows\install-tasks.ps1
@@ -189,8 +186,9 @@ powershell -ExecutionPolicy Bypass -File ops\windows\install-tasks.ps1
 | Harbinger Watchdog | every five minutes and at logon, starts the server and the tunnel if they're down |
 
 The ingest and fill tasks run `py -3.11`, so they need Python 3.11 itself. The watchdog runs `python`, which must be 3.11 or
-newer, and expects port 5006. If `python` is something else, add `-Python <full path to python.exe>`. The times are the
-computer's local time and suit the Eastern time zone, where the notices come out in the morning.
+newer. If `python` is something else, add `-Python <full path to python.exe>`. If the server uses another port, add
+`-Port 5016`, and the watchdog checks and starts it there. The times are the computer's local time and suit the Eastern time
+zone, where the notices come out in the morning.
 
 **Check:** `schtasks /run /tn "Harbinger Fill"`, wait ten minutes, and `ops\windows\logs\fill.log` ends with `exit 0`.
 

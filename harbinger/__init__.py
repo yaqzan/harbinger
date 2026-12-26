@@ -32,6 +32,11 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+def progress(msg: str) -> None:
+    """A line while a slow network step runs, shown at once even when the output goes to a file."""
+    print(msg, flush=True)
+
+
 def load_config(path: Path = CONFIG_FILE, local: Path | None = LOCAL_CONFIG_FILE) -> dict:
     """The shared config with your local one merged over it (tables merge, values replace).
 

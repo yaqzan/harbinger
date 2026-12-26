@@ -4,7 +4,7 @@
 # Probe cheaply FIRST, act only on pieces that are actually down. Two modes:
 #   -Controller <script>  hand restarts to your own service controller, called as
 #                         `<script> start -Service harbinger-api|harbinger-tunnel`
-#   (no controller)       start `python -m harbinger serve` and, when
+#   (no controller)       start `python -m harbinger serve --port <Port>` and, when
 #                         ops\cloudflared-config.yml exists, `cloudflared tunnel run`
 # Never capture controller output: its Start-Process children hold inherited
 # pipes open (the '| Out-Null' form once wedged a watchdog task for 8+ hours).
@@ -56,7 +56,7 @@ function Start-Piece {
         Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass',
             '-File', $Controller, 'start', '-Service', $Svc -WindowStyle Hidden -Wait
     } elseif ($Svc -eq 'harbinger-api') {
-        Start-Process $Python -ArgumentList '-u', '-m', 'harbinger', 'serve' `
+        Start-Process $Python -ArgumentList '-u', '-m', 'harbinger', 'serve', '--port', $Port `
             -WorkingDirectory $Root -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $LogDir 'app.log') -RedirectStandardError (Join-Path $LogDir 'app.err.log')
     } else {
