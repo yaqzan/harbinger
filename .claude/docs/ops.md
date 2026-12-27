@@ -75,6 +75,8 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared w
   pushes "PlayStation sign-in expired" once, and "back" once a new one works. The page header's
   "PSN synced" age also grows. Get a new one from
   https://ca.account.sony.com/api/v1/ssocookie while signed in at playstation.com.
+  To check a new one, move `state/psn_tokens.json` aside and run `steam`: the cached login hides a
+  dead NPSSO for up to 10 days. A shell or app already open keeps the old env value (process wins).
 - **Steam**: `STEAM_API_KEY` / `STEAM_ID` env vars (read from the registry too, so `setx` works
   without a new shell), else `[steam]` in config.local.toml. Profile game details must be public.
   This machine uses the env vars.
