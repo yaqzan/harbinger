@@ -127,7 +127,7 @@ nav { align-items: center; gap: 1rem; }
 .lib-ctl { gap: .55rem; }
 .lib-ctl input[type=search], .lib-ctl select { border-radius: 14px; padding: 7px 14px; background: var(--card); }
 .lib-ctl input[type=search] { flex: 1 1 0; max-width: 24rem; min-width: 0; min-height: 44px; }
-.lib-ctl .fbtn { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s; }
+.lib-ctl .fbtn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s; }
 .lib-ctl .fbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lib-ctl .fbtn:hover { border-color: var(--thin); }
 .lib-ctl .fmore { display: none; width: 100%; padding: 1rem 1.1rem 1.05rem; border-radius: 18px; border: 1px solid var(--rule);
@@ -199,7 +199,7 @@ nav { align-items: center; gap: 1rem; }
   box-shadow: 0 0 14px -3px color-mix(in srgb, var(--possible) 60%, transparent); }
 .fgroup .clr { margin-left: auto; }
 
-.fbtn { display: none; align-items: center; gap: 6px; font: inherit; font-size: .84rem; color: var(--ink); background: var(--bg);
+.fbtn { position: relative; display: none; align-items: center; gap: 6px; font: inherit; font-size: .84rem; color: var(--ink); background: var(--bg);
   border: 1px solid var(--rule); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
 .fbtn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .fbtn:not([data-n="0"])::after { content: attr(data-n); position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; font-size: .72rem; font-weight: 700;
@@ -403,7 +403,8 @@ td .dots { margin-right: 2px; }
   /* 16px stops iOS Safari zooming in when a field takes focus */
   input, select { min-height: 44px; font-size: 16px; }
   .chk { min-height: 44px; }
-  .more, .fbtn, .tg span, .pl, .clr, .mode, .tchip, .tgl { min-height: 44px; }
+  .more, .fbtn, .tg span, .pl, .clr, .mode, .tchip, .tgl, .m-peek { min-height: 44px; }
+  #d-link a { display: inline-flex; align-items: center; min-height: 44px; }
   dialog .x { top: 4px; right: 4px; min-width: 44px; min-height: 44px; }
   summary { padding: 9px 0; }
   .box tr[tabindex] td { padding-top: 10px; padding-bottom: 10px; }
@@ -518,7 +519,7 @@ dialog[open].closing[style*="transform"] { animation: none; }
 .scs { position: absolute; top: 5px; right: 5px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .sc { display: inline-flex; align-items: center; gap: 3px; font-size: .66rem; font-weight: 800; line-height: 1.45; padding: 0 5px; border-radius: 4px;
   font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, .8); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
-.sc { justify-content: center; min-width: 31px; }  /* Metacritic and Steam chips share one width */
+.sc { justify-content: center; min-width: 31px; }  /* Metacritic and Steam chips share one width, "86%" included */
 .sc.mcs { min-width: 31px; font-size: .7rem; }
 .sc.st, .sc.pu { gap: 2px; padding: 0 3px; font-size: .7rem; letter-spacing: -.02em; }
 .sc svg { width: 8px; height: 8px; fill: currentColor; flex: none; }

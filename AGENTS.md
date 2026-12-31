@@ -40,7 +40,8 @@ Steam account and watched games, and runs it. The owner's instance is https://ha
 
 - **Every tunable number lives in `harbinger/config.toml`** (base rates, multipliers, bands,
   hours/week). Code never hardcodes a rate.
-- `harbinger/model.py` is pure and fully tested. Change a rule there and in its test together.
+- `harbinger/model.py` is pure and fully tested. Change a rule there and in its test together, and in
+  `web/rules.js` when the page counts it too (`tests/test_rules.py` compares them; needs Node, else it is skipped).
 - Never show a departure date in the past. A wave whose official list is out ("announced")
   counts as survived for every game it didn't name.
 - Build reads the database, never the workbook or the Steam API. A failed import (download, or a

@@ -73,6 +73,17 @@ def click(sel):
     return run
 
 
+def click_row(sel):
+    """Click the first row that is wholly on the screen. The board opens scrolled past its first rows, and
+    clicking one of those made Playwright scroll and wait on it, sometimes forever (2026-10-11)."""
+    def run(page):
+        i = page.evaluate("""(sel) => [...document.querySelectorAll(sel)].findIndex((n) => {
+          const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })""", sel)
+        page.locator(sel).nth(max(i, 0)).click()
+        page.wait_for_timeout(150)
+    return run
+
+
 def filters(page):
     """Open the folded filters (phones only; wider screens show them inline)."""
     if page.locator("#fbtn").is_visible():
@@ -86,13 +97,13 @@ def open_all_details(page):
 # (label, steps): each list of steps drives a fresh page into one state
 STATES = [
     ("leaving-board", [go("/")]),
-    ("leaving-board-detail", [go("/"), click("#board .m-row")]),
+    ("leaving-board-detail", [go("/"), click_row("#board .m-row")]),
     ("leaving-sections", [go("/"), open_all_details]),
     ("leaving-filters", [go("/"), filters]),
     # last per page: the switch is remembered for the rest of the context
     ("leaving-played", [go("/"), filters, click("label:has(#sp)")]),
     ("added", [go("/added")]),
-    ("added-detail", [go("/added"), click("#added .m-row")]),
+    ("added-detail", [go("/added"), click_row("#added .m-row")]),
     ("library-grid", [go("/library")]),
     ("library-grid-detail", [go("/library"), click("#grid .tile")]),
     ("library-filters", [go("/library"), filters]),

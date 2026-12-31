@@ -195,7 +195,7 @@ def urgency(today: date, wave: date, hours: float | None, play_cfg: dict) -> str
     if sb <= today:
         return "Start now"
     if sb <= today + timedelta(weeks=play_cfg["soon_weeks"]):
-        return "Start within 4 wks"
+        return f"Start within {play_cfg['soon_weeks']} wks"
     return "Comfortable"
 
 

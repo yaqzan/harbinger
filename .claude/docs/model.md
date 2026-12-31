@@ -148,8 +148,8 @@ never reaches past the forecast's waves, so a longer range only shows more with 
 (owner, 2026-10-10) and animated: hiding shrinks them out and slides the rest together, showing the
 reverse (FLIP over `data-k` keys in `animatedDraw`; skipped under reduced motion). A tile or row opens a detail
 sheet. Days left, hours you have, start-by and the fit bar are computed in the browser against
-the viewer's today with `data.play` (the `[play]` table), mirroring `model.hours_available`,
-`verdict`, `start_by` and `urgency`; change a rule there and in `web/harbinger.js` together.
+the viewer's today with `data.play` (the `[play]` table) by `web/rules.js` (also the library's halo), mirroring
+`model.hours_available`, `verdict`, `start_by` and `urgency`; `tests/test_rules.py` runs both over the same cases.
 The cue (owner, 2026-10-10): a halo whose brightness follows the leave odds (full at 60%+), a
 solid ring once confirmed (dashed if only reported). Its colour is fit, not odds, from s = hours you have /
 hours needed: green at s >= 1.5, a gradient to pure yellow at 1.0 (just enough), then to red at s <= 0.5;

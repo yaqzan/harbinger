@@ -1,7 +1,6 @@
 // Harbinger page: reads /data.json and draws the board (a metro line of leaving games) and the tables
 // below them. Data is untrusted text: everything goes in through textContent, never innerHTML.
-// Day counts, hours and start-by dates are worked out here against the viewer's today, with the
-// same rules as harbinger/model.py (hours_available, verdict, start_by, urgency).
+// Day counts, hours and start-by dates are worked out in the browser against the viewer's today (rules.js).
 (async () => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => {
@@ -64,18 +63,12 @@
   });
   const play = data.play || { hours_per_week: 9, buffer_weeks: 2, doable_share: 0.75, soon_weeks: 4 };
   const HPW = play.hours_per_week;
-  const days = (r) => Math.round((t(r.wave) - T0) / DAY);
-  const avail = (r) => Math.max(0, days(r)) / 7 * HPW;
-  const startBy = (r) => t(r.wave) - (Math.ceil(r.hours / HPW) + play.buffer_weeks) * 7 * DAY;
-  const fit = (r) => (r.hours == null ? "unk" : r.hours <= avail(r) * play.doable_share ? "ok" : r.hours <= avail(r) ? "tight" : "late");
-  const urgency = (r) => {
-    if (r.hours == null) return "Hours unknown";
-    if (r.hours > avail(r)) return "Too late";
-    const sb = startBy(r);
-    if (sb <= T0) return "Start now";
-    if (sb <= T0 + play.soon_weeks * 7 * DAY) return `Start within ${play.soon_weeks} wks`;
-    return "Comfortable";
-  };
+  const rules = window.playRules(play, T0);  // rules.js
+  const days = (r) => rules.days(t(r.wave));
+  const avail = (r) => rules.avail(t(r.wave));
+  const startBy = (r) => rules.startBy(t(r.wave), r.hours);
+  const fit = (r) => rules.fit(t(r.wave), r.hours);
+  const urgency = (r) => rules.urgency(t(r.wave), r.hours);
   const round = (h) => Math.round(h * 10) / 10;
   const inDays = (n) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 
@@ -198,27 +191,13 @@
       && (r.hours != null || isClaim(r)));  // no hours, no place on a timeline: research it into titles.toml [hours]
   };
 
-  // Halo: how bright the glow is says how likely the game leaves; a confirmed exit is a solid
-  // ring instead. The colour says whether you can still finish it, from s = hours you have /
-  // hours needed (owner, 2026-10-10): green at 1.5x and up, yellowing to pure yellow at 1.0x
-  // (just enough), then orange to red at 0.5x and below. Grey for hours unknown and backups.
-  const GREEN = 140, YELLOW = 55;
-  const fitHue = (r) => {
-    if (r.backup || r.hours == null) return null;
-    if (isClaim(r)) return GREEN;
-    const s = avail(r) / Math.max(0.1, r.hours);
-    if (s >= 1.5) return GREEN;
-    if (s >= 1) return Math.round(YELLOW + (GREEN - YELLOW) * (s - 1) / 0.5);
-    if (s > 0.5) return Math.round(YELLOW * (s - 0.5) / 0.5);
-    return 0;
-  };
-  const hsl = (h, a = 1) => (h == null ? `hsl(40 6% 62% / ${a})` : `hsl(${h} 85% 55% / ${a})`);
+  // Halo (rules.js): brightness = odds it leaves, colour = can you still finish it. Grey for hours unknown and backups.
+  const { GREEN, hsl, shadow } = window.HALO;
+  const fitHue = (r) => (r.backup || r.hours == null ? null : isClaim(r) ? GREEN : rules.hue(t(r.wave), r.hours));
   const halo = (r, c) => {
     const h = fitHue(r);
     if (r.unverified && r.band === "Reported") { c.style.outline = `2px dashed ${hsl(h)}`; c.style.outlineOffset = "1px"; return; }
-    if (r.band === "Confirmed") { c.style.boxShadow = `0 0 0 3px ${hsl(h, r.backup ? 0.55 : 1)}, 0 0 10px 1px ${hsl(h, r.backup ? 0.15 : 0.45)}`; return; }
-    const k = Math.min(1, (r.p ?? 0) / 0.6);  // 60% and up glows at full strength
-    c.style.boxShadow = `0 0 ${Math.round(4 + 18 * k)}px ${Math.round(3 * k)}px ${hsl(h, (r.backup ? 0.1 : 0.2) + (r.backup ? 0.25 : 0.7) * k)}`;
+    c.style.boxShadow = shadow(h, r.band === "Confirmed", r.p, r.backup);
   };
 
   // For you (taste.py): brighter gold from 3.8 stars, muted under 3.3

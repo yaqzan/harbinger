@@ -64,7 +64,7 @@
   const tasteCls = (v) => (v >= 3.75 ? "hi" : v >= 3.25 ? "mid" : "lo");
   const tasteText = (v, meta) => `${v.toFixed(1)} of 5 stars` + (meta && meta.rated ? `, guessed from the ${meta.rated} games you rated` : "");
 
-  // ── halo and platform logos: the same rules as the leaving page (harbinger.js) ──
+  // ── platform logos ───────────────────────────────────────────────
   const LOGO = window.LOGO;  // logos.js
   const logos = (r) => {
     const box = el("span", "plats");
@@ -83,7 +83,6 @@
   };
 
   // ── time ─────────────────────────────────────────────────────────
-  const DAY = 864e5;
   const now = new Date();
   const T0 = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const t = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -111,29 +110,15 @@
   };
   const leaveText = (x) => (x.band === "Confirmed" ? `Leaves ${fmt(x.ms)}` : `${x.band} (${Math.round((x.p || 0) * 100)}%), could go ${fmt(x.ms)}`);
   const play = lib.play || { hours_per_week: 9 };
-  // Colour = hours you have / hours needed before it leaves (green 1.5x, yellow 1.0x, red 0.5x and
-  // below, grey when hours are unknown or you have it elsewhere). Brightness = odds it leaves;
-  // a confirmed exit is a solid ring.
-  const GREEN = 140, YELLOW = 55;
-  const hsl = (h, a = 1) => (h == null ? `hsl(40 6% 62% / ${a})` : `hsl(${h} 85% 55% / ${a})`);
-  const fitHue = (r, lv, backup) => {
-    if (backup || r.hours == null) return null;
-    const have = Math.max(0, Math.round((lv.ms - T0) / DAY)) / 7 * play.hours_per_week;
-    const s = have / Math.max(0.1, r.hours);
-    if (s >= 1.5) return GREEN;
-    if (s >= 1) return Math.round(YELLOW + (GREEN - YELLOW) * (s - 1) / 0.5);
-    if (s > 0.5) return Math.round(YELLOW * (s - 0.5) / 0.5);
-    return 0;
-  };
+  const rules = window.playRules(play, T0);  // rules.js, as on the board; grey when you have it elsewhere
+  const fitHue = (r, lv, backup) => (backup ? null : rules.hue(lv.ms, r.hours));
   // you have it elsewhere: owned, or the other service holds it and isn't dropping it
   const hasElsewhere = (r, lv) => !!(r.steam || r.psn || (lv.svc === "Game Pass" ? r.ps && !r.ps_leaves : r.gp && !r.gp_leaves));
   const halo = (r, c) => {
     const lv = leaves(r)[0];
     if (!lv) return;
-    const backup = hasElsewhere(r, lv), h = fitHue(r, lv, backup);
-    if (lv.band === "Confirmed") { c.style.boxShadow = `0 0 0 3px ${hsl(h, backup ? 0.55 : 1)}, 0 0 10px 1px ${hsl(h, backup ? 0.15 : 0.45)}`; return; }
-    const k = Math.min(1, (lv.p ?? 0) / 0.6);
-    c.style.boxShadow = `0 0 ${Math.round(4 + 18 * k)}px ${Math.round(3 * k)}px ${hsl(h, (backup ? 0.1 : 0.2) + (backup ? 0.25 : 0.7) * k)}`;
+    const backup = hasElsewhere(r, lv);
+    c.style.boxShadow = window.HALO.shadow(fitHue(r, lv, backup), lv.band === "Confirmed", lv.p, backup);
   };
   // Metacritic's own bands: green 75 and up, yellow 50 to 74, red under 50
   const mcCls = (n) => (n >= 75 ? "good" : n >= 50 ? "mixed" : "bad");
@@ -260,7 +245,7 @@
     if (r.rating != null) {
       const c = el("span", `sc st ${steamCls(r.rating)}`);
       c.title = `Steam reviews, ${r.rating}% positive`;
-      c.append(icon(LOGO.steam[1]), String(r.rating));  // no % sign, so it matches the Metacritic chip's width
+      c.append(`${r.rating}%`);  // no Steam logo: on a tile that mark means you own it there (top left)
       box.appendChild(c);
     }
     if (ctl.sort.value === "us" && r.us != null) {
