@@ -426,9 +426,12 @@ def load(db: sqlite3.Connection, cfg: dict) -> dict:
         n = hard.get(np, 0)
         troph[k] = {"ach_done": e, "ach_total": d, "share": p / 100 if p is not None else None,
                     "hard": f"{n} trophies left that fewer than {limit:g}% of players have" if n else ""}
+    # [trophy_list] in titles.toml: a trophy list Sony names differently from its game
+    listed_as = {norm(g): norm(t) for g, t in cfg.get("titles", {}).get("trophy_list", {}).items()}
+    trophies_of = lambda k: troph.get(k) or troph.get(listed_as.get(k)) or blank
     blank = {"ach_done": None, "ach_total": None, "share": None, "hard": ""}
     rec = lambda name, where: {"name": name, "where": where, "played_h": round(play.get(norm(name), 0) / 60, 1),
-                               **troph.get(norm(name), blank)}
+                               **trophies_of(norm(name))}
     games: dict[str, dict] = {}
 
     def own(name, where):

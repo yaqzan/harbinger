@@ -64,9 +64,9 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
 - `psn_trophy_detail`: every trophy (name, grade, earned + date, rarity % of players, Sony's
   rarity tier). Fetched only for lists whose `last_updated` moved since `psn_trophy.detail_for`
   (up to 120 lists a run, 2 calls each, 0.2 s apart). First fetch: 90 lists, 4,164 trophies, 94 s.
-- Trophy lists join games by exact normalised title, so a list named differently from its game
-  ("Marvel's Spider-Man Remastered" vs "Marvel's Spider-Man") gets no progress (ticket: Match PSN
-  trophy lists to renamed games). A trophy list hidden on the account is invisible to the API: a
+- Trophy lists join games by exact normalised title. A list Sony names differently from its game
+  ("Marvel's Spider-Man Remastered" vs "Marvel's Spider-Man") needs a line in titles.toml
+  `[trophy_list]` (game = list; the list's own game keeps its progress too). A trophy list hidden on the account is invisible to the API: a
   played game with no list is probably hidden (owner unhides it on the console).
 - `psn_game`: purchased (membership NONE = bought, PS_PLUS = claimed through PS Plus) and played
   (playtime, service none / none_purchased / ps_plus). `psn_trophy`: progress and counts per
@@ -92,7 +92,11 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
   art is `library_600x900.jpg`, else `header.jpg`, else the hashed `header_image` from appdetails
   (newer apps). A sheet title a store spells differently goes in `titles.toml` `[art]`.
 - `[art] budget` caps new lookups per run (first fill takes a few daily runs); a miss is retried
-  after `retry_days`. `build` never touches the network, it only attaches what is on disk.
+  after `retry_days`. A miss means every store answered: a failed call (`art.CallFailed`: 429, offline, not the
+  API's answer) records nothing and the other stores are still tried. A store with `give_up` (3) failed calls isn't asked
+  again that run; then, or when nothing got through, the covers' own cooldown starts (`art_cooldown_until`, same
+  hours as the scores'; own, because covers run first and a dead search would otherwise block the scores for
+  good). The ratings title search follows the same rule. `build` never touches the network, it only attaches what is on disk.
 - Rows get an `art` path; the board draws it as the row's poster, the Library as its tile (`cover` in `web/harbinger.js`),
   a titled placeholder when missing. `wanted` asks soonest exit first, backups included.
 
@@ -201,7 +205,9 @@ as digits.
   Persia" to The Lost Crown and "Q.U.B.E." to Q.U.B.E. 2.
 - Titles that resolve to a PC-only sheet game get method `pc only` (not an issue). The Matcher
   indexes those keys so they can be turned away instead of falling through to a similar console
-  title. Scoping out PC took Steam from 477 to 430 matches (47 were PC-only Game Pass games).
+  title. Exception, queue only (`Matcher.console_edition`): a plain PC-only title the console has as another
+  edition ("Death Stranding", console Director's Cut) goes to that edition. Never for the forecast, where a PC
+  leaver would read as the console game leaving. Scoping out PC took Steam from 477 to 430 matches (47 were PC-only Game Pass games).
 - PSN purchases and discs (sources `psn`, `disc`) are matched strictly against both catalogues.
 - **Preferred editions** (owner, 2026-10-09; `sheet.PREFERRED`: Remastered, Director's Cut). When a
   title fits several editions the preferred one wins ("Horizon Zero Dawn" -> Remastered), so its

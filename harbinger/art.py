@@ -42,7 +42,7 @@ STEAM_SEARCH = "https://store.steampowered.com/api/storesearch/?term={q}&cc=us&l
 MS_SEARCH = ("https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest"
              "?market=US&languages=en-US&query={q}&productFamilyNames=games")
 UA = "harbinger (github.com/yaqzan/harbinger)"
-DEFAULTS = {"enabled": True, "budget": 150, "retry_days": 14, "max_px": 240, "pause_s": 0.2}
+DEFAULTS = {"enabled": True, "budget": 150, "give_up": 3, "retry_days": 14, "max_px": 240, "pause_s": 0.2}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS game_art (
@@ -78,13 +78,29 @@ def _get(url: str, timeout: int = 20) -> tuple[bytes, str]:
         raise OSError(f"broken answer: {e!r}") from e
 
 
+class CallFailed(Exception):
+    """A store didn't answer (throttled, offline, not the API's answer): it says nothing about the game."""
+
+
+def _ask(url: str, none=(400, 404, 410)) -> tuple[bytes, str] | None:
+    """_get(), with None when the server says there is no such thing (the statuses in `none`)."""
+    try:
+        return _get(url)
+    except (OSError, ValueError) as e:
+        if isinstance(e, urllib.error.HTTPError) and e.code in none:
+            return None
+        raise CallFailed(f"{urllib.parse.urlsplit(url).netloc}: {e}") from e
+
+
 def _image(url: str) -> tuple[bytes, str] | None:
     """The image at url as (bytes, extension), or None for anything that isn't a picture."""
-    try:
-        body, ctype = _get(url)
-    except (urllib.error.URLError, OSError, ValueError):
+    got = _ask(url, none=(400, 403, 404, 410))  # image hosts answer 403 for a file they don't have
+    if not got:
         return None
+    body, ctype = got
     ctype = ctype.split(";")[0].strip().lower()
+    if not ctype.startswith("image/"):
+        raise CallFailed(f"{urllib.parse.urlsplit(url).netloc}: sent {ctype or 'no type'} for a picture")
     if ctype not in ("image/jpeg", "image/png") or not body:
         return None
     return body, "png" if ctype == "image/png" else "jpg"
@@ -113,22 +129,25 @@ def steam_art(appid: int) -> tuple[bytes, str] | None:
         got = _image(STEAM_CDN.format(appid=appid, name=name))
         if got:
             return got
-    try:  # newer apps keep art under a hashed path the fixed names don't reach
-        body, _ = _get(STEAM_DETAILS.format(appid=appid))
-        url = json.loads(body)[str(appid)]["data"].get("header_image") or ""
-    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
+    got = _ask(STEAM_DETAILS.format(appid=appid))  # newer apps keep art under a hashed path the fixed names don't reach
+    if not got:
         return None
+    try:
+        url = (json.loads(got[0])[str(appid)].get("data") or {}).get("header_image") or ""
+    except (ValueError, KeyError, TypeError, AttributeError) as e:  # Steam answers "null" when it is throttling
+        raise CallFailed(f"appdetails: {e!r}") from e
     return _image(url) if url.startswith("https://") else None
 
 
 def steam_search(name: str) -> int | None:
-    """Appid of the Steam app whose name is exactly this title, else None."""
+    """Appid of the Steam app whose name is exactly this title, None when Steam has none. Raises
+    CallFailed when Steam didn't answer."""
     name = clean(name)
+    body, _ = _ask(STEAM_SEARCH.format(q=urllib.parse.quote(name)), none=())
     try:
-        body, _ = _get(STEAM_SEARCH.format(q=urllib.parse.quote(name)))
-        items = json.loads(body).get("items") or []
-    except (urllib.error.URLError, OSError, ValueError, AttributeError):
-        return None
+        items = json.loads(body)["items"]  # "none" is an empty list; no list means it didn't answer
+    except (ValueError, KeyError, TypeError) as e:
+        raise CallFailed(f"Steam search: {e!r}") from e
     want = norm(name)
     for it in items:
         if it.get("type") == "app" and norm(it.get("name") or "") == want:
@@ -138,11 +157,11 @@ def steam_search(name: str) -> int | None:
 
 def microsoft_art(name: str) -> tuple[bytes, str] | None:
     name = clean(name)
+    body, _ = _ask(MS_SEARCH.format(q=urllib.parse.quote(name)), none=())
     try:
-        body, _ = _get(MS_SEARCH.format(q=urllib.parse.quote(name)))
-        groups = json.loads(body).get("Results") or []
-    except (urllib.error.URLError, OSError, ValueError, AttributeError):
-        return None
+        groups = json.loads(body)["Results"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise CallFailed(f"Microsoft search: {e!r}") from e
     want = norm(name)
     for grp in groups:
         for p in grp.get("Products", []):
@@ -175,25 +194,50 @@ def aliases(cfg: dict) -> dict[str, list[str]]:
     return {norm(k): [v] if isinstance(v, str) else list(v) for k, v in cfg.get("titles", {}).get("art", {}).items()}
 
 
-def resolve(db: sqlite3.Connection, key: str, name: str, names: list[str] | None = None) -> tuple[str, bytes, str] | None:
-    """(source, bytes, ext) for a game, or None when no source has it. `names` are the titles the
-    stores use for it when they differ from the sheet's."""
+class Stores:
+    """The stores as one run finds them: after `give_up` failed calls a store isn't asked again this run."""
+
+    def __init__(self, give_up: int):
+        self.give_up, self.failed, self.why = give_up, {}, ""
+
+    def down(self) -> bool:
+        return any(n >= self.give_up for n in self.failed.values())
+
+    def ask(self, store: str, fn, *args):
+        """(fn's answer, True), or (None, False) when the store is down or this call fails."""
+        if self.failed.get(store, 0) >= self.give_up:
+            return None, False
+        try:
+            return fn(*args), True
+        except CallFailed as e:
+            self.failed[store], self.why = self.failed.get(store, 0) + 1, str(e)
+            return None, False
+
+
+def resolve(db: sqlite3.Connection, key: str, name: str, names: list[str] | None, stores: Stores) -> tuple[str, bytes, str] | None:
+    """(source, bytes, ext) for a game, or None when every source answered and none has it. A source that
+    fails doesn't stop the next one; CallFailed is raised only when none of the others has it either.
+    `names` are the titles the stores use for it when they differ from the sheet's."""
+    sure = True
+
+    def ask(store, fn, *args):
+        nonlocal sure
+        got, ok = stores.ask(store, fn, *args)
+        sure = sure and ok
+        return got
+
     local = _local_source(db, key)
-    if local and local[0] == "steam":
-        got = steam_art(local[1])
+    if local:
+        got = ask(local[0], steam_art if local[0] == "steam" else _image, local[1])
         if got:
-            return "steam", *got
-    if local and local[0] == "psn":
-        got = _image(local[1])
-        if got:
-            return "psn", *got
+            return local[0], *got
     for n in names or [name]:
-        appid = steam_search(n)
+        appid = ask("steam", steam_search, n)
         if appid:
-            got = steam_art(appid)
+            got = ask("steam", steam_art, appid)
             if got:
                 return "steam search", *got
-        got = microsoft_art(n)
+        got = ask("microsoft", microsoft_art, n)
         if got:
             return "microsoft store", *got
     # last try: the same game without its edition ("Battlefield 4: Premium Edition" -> "battlefield 4");
@@ -201,20 +245,29 @@ def resolve(db: sqlite3.Connection, key: str, name: str, names: list[str] | None
     for n in names or [name]:
         base = strip_edition(norm(clean(n)))
         if base and base != norm(clean(n)):
-            appid = steam_search(base)
-            got = steam_art(appid) if appid else microsoft_art(base)
+            appid = ask("steam", steam_search, base)
+            got = ask("steam", steam_art, appid) if appid else ask("microsoft", microsoft_art, base)
             if got:
                 return ("steam search" if appid else "microsoft store"), *got
+    if not sure:
+        raise CallFailed(stores.why)
     return None
 
 
 def fetch(db: sqlite3.Connection, wanted: dict[str, str], cfg: dict, now: datetime | None = None) -> str:
     """Look up art for `wanted` ({key: name}, most important first) that isn't cached yet.
-    At most [art] budget lookups a run; a failed sync or a dead network keeps what's cached."""
+    At most [art] budget lookups a run. A game whose stores didn't all
+    answer is left unrecorded, to be asked again. When a store gave out or nothing got through, covers cool
+    down like the scores do; that cooldown is their own, so a dead search never holds up the scores."""
+    from . import ratings  # it imports this module
     s = settings(cfg)
     if not s["enabled"]:
         return "art: disabled"
     now = now or datetime.now()
+    rs = ratings.settings(cfg)
+    until = max(filter(None, (ratings.cooldown_until(db), ratings.cooldown_until(db, "art_"))), default=None)
+    if rs["respect_cooldown"] and until and until > now:
+        return f"art: cooling down until {until:%H:%M}"
     ART_DIR.mkdir(parents=True, exist_ok=True)
     cached = {k: (f, at) for k, f, at in db.execute("SELECT key, file, checked_at FROM game_art")}
     retry_before = (now - timedelta(days=s["retry_days"])).isoformat(timespec="seconds")
@@ -222,12 +275,18 @@ def fetch(db: sqlite3.Connection, wanted: dict[str, str], cfg: dict, now: dateti
             if k not in cached or (cached[k][0] is None and cached[k][1] < retry_before)
             or (cached[k][0] and not (ART_DIR / cached[k][0]).exists())]
     alias = aliases(cfg)
-    got = miss = 0
+    got = miss = failed = 0
+    stores = Stores(s["give_up"])
     batch = todo[: s["budget"]]
     for i, (key, name) in enumerate(batch):
         if i and i % 25 == 0:
             progress(f"covers: {i} of {len(batch)}")
-        found = resolve(db, key, name, alias.get(key) or alias.get(norm(name)))
+        try:
+            found = resolve(db, key, name, alias.get(key) or alias.get(norm(name)), stores)
+        except CallFailed:
+            failed += 1
+            time.sleep(s["pause_s"])
+            continue
         if found:
             source, body, ext = found
             body, ext = _shrink(body, ext, s["max_px"])
@@ -242,8 +301,12 @@ def fetch(db: sqlite3.Connection, wanted: dict[str, str], cfg: dict, now: dateti
                    (*row, now.isoformat(timespec="seconds")))
         db.commit()
         time.sleep(s["pause_s"])
-    left = max(0, len(todo) - s["budget"])
-    return f"art: {got} found, {miss} missing" + (f", {left} left for the next run" if left else "")
+    if got or miss:
+        ratings.end_back_off(db, "art_")
+    if stores.down() or (failed and not got and not miss):
+        ratings.back_off(db, now, rs, "art_")
+    left = len(todo) - got - miss
+    return f"art: {got} found, {miss} missing" + (f", {failed} unanswered ({stores.why})" if failed else "") + (f", {left} left for the next run" if left else "")
 
 
 def load(db: sqlite3.Connection) -> dict[str, str]:

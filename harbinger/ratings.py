@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS steam_rating (
   trailer_checked_at TEXT  -- NULL = never asked
 );
 CREATE TABLE IF NOT EXISTS fill_state (k TEXT PRIMARY KEY, v TEXT NOT NULL);
--- fill_state: cooldown_until (ISO time), strikes (failed runs in a row), stalled_since (ISO time), stall_alerted
+-- fill_state: cooldown_until (ISO time), strikes (failed runs in a row), stalled_since (ISO time), stall_alerted;
+-- art_cooldown_until and art_strikes are the covers' own (art.py)
 """
 
 
@@ -74,18 +75,30 @@ def _set_state(db: sqlite3.Connection, **kv) -> None:
     db.executemany("INSERT OR REPLACE INTO fill_state VALUES (?, ?)", [(k, str(v)) for k, v in kv.items()])
 
 
-def cooldown_until(db: sqlite3.Connection) -> datetime | None:
-    """When Steam last pushed back, the time before which no run asks it again."""
-    v = _state(db, "cooldown_until")
+def cooldown_until(db: sqlite3.Connection, who: str = "") -> datetime | None:
+    """When Steam last pushed back, the time before which no run asks it again. `who` "art_" = the covers' own."""
+    v = _state(db, who + "cooldown_until")
     return datetime.fromisoformat(v) if v else None
 
 
-def _cool_down(db: sqlite3.Connection, now: datetime, s: dict, no_score: bool) -> None:
-    """Wait cooldown_hours, doubled for every run in a row that got nothing through, up to cooldown_max_hours.
-    The stall clock starts only when reviews were asked for and none came: a stuck trailer is not a missing score."""
-    strikes = int(_state(db, "strikes") or 0) + 1
+def back_off(db: sqlite3.Connection, now: datetime, s: dict, who: str = "") -> None:
+    """Wait cooldown_hours, doubled for every run in a row that got nothing through, up to cooldown_max_hours."""
+    strikes = int(_state(db, who + "strikes") or 0) + 1
     hours = min(s["cooldown_hours"] * 2 ** min(strikes - 1, 10), s["cooldown_max_hours"])
-    _set_state(db, strikes=strikes, cooldown_until=(now + timedelta(hours=hours)).isoformat(timespec="seconds"))
+    _set_state(db, **{who + "strikes": strikes,
+                      who + "cooldown_until": (now + timedelta(hours=hours)).isoformat(timespec="seconds")})
+    db.commit()
+
+
+def end_back_off(db: sqlite3.Connection, who: str = "") -> None:
+    db.execute("DELETE FROM fill_state WHERE k = ?", (who + "strikes",))
+    db.commit()
+
+
+def _cool_down(db: sqlite3.Connection, now: datetime, s: dict, no_score: bool) -> None:
+    """back_off(), plus the stall clock, which starts only when reviews were asked for and none came: a stuck
+    trailer is not a missing score."""
+    back_off(db, now, s)
     if no_score and not _state(db, "stalled_since"):
         _set_state(db, stalled_since=now.isoformat(timespec="seconds"))
     db.commit()
@@ -205,7 +218,7 @@ def fetch(db: sqlite3.Connection, wanted: list[tuple], cfg: dict, now: datetime 
             todo.append((1, at, k, n, a, due, mc_due, tr_due))
     todo.sort(key=lambda t: (t[0], t[1]))
     alias = art.aliases(cfg)
-    done = miss = asked = scored = empty = 0
+    done = miss = asked = scored = empty = unanswered = 0
     stopped = store_refused = False
     batch = todo[: s["budget"]]
     for i, (_, _, key, name, appid, want_rev, want_mc, want_tr) in enumerate(batch):
@@ -217,10 +230,15 @@ def fetch(db: sqlite3.Connection, wanted: list[tuple], cfg: dict, now: datetime 
         if store_refused and not (want_rev and appid):  # a title search asks the store too
             continue
         if not appid:
-            for n in alias.get(key) or [name]:
-                appid = art.steam_search(n)
-                if appid:
-                    break
+            try:
+                for n in alias.get(key) or [name]:
+                    appid = art.steam_search(n)
+                    if appid:
+                        break
+            except art.CallFailed:  # not "no Steam app by this title": record nothing, ask again next run
+                unanswered += 1
+                store_refused = unanswered > 1  # one title Steam chokes on doesn't close the store for the rest
+                continue
             time.sleep(s["pause_s"])
         pos, tot, at = (old[1], old[2], old[3]) if old else (None, None, stamp)
         mc, mc_at = (old[4], old[5]) if old else (None, None)
@@ -256,7 +274,7 @@ def fetch(db: sqlite3.Connection, wanted: list[tuple], cfg: dict, now: datetime 
         db.commit()
         done += bool(appid)
         miss += not appid
-    stopped = stopped or store_refused
+    stopped = stopped or store_refused or bool(unanswered and not done and not miss)
     if scored or not (stopped or empty):
         _clear_stall(db)
     if stopped:

@@ -130,6 +130,15 @@ class Matching(unittest.TestCase):
         self.assertEqual(m.match("Prince of Persia")[1], "prefix")
         self.assertEqual(m.match("Prince of Persia", loose=False), (None, "none"))
 
+    def test_a_pc_only_row_never_hides_the_console_edition(self):
+        """[queue] "Death Stranding" read "PC only" while the Director's Cut was on the console (2026-10-09)."""
+        m = titles.Matcher({"death stranding director s cut", "age of empires 2 definitive edition", "crysis"},
+                           out_of_scope={"death stranding", "age of empires", "crysis remastered"})
+        self.assertEqual(m.console_edition("Death Stranding"), "death stranding director s cut")
+        self.assertEqual(m.match("Death Stranding (PC)"), (None, "pc only"))   # a forecast's PC leaver stays out
+        self.assertIsNone(m.console_edition("Age of Empires"))                 # never a lookalike
+        self.assertIsNone(m.console_edition("Crysis Remastered"))              # never down an edition
+
 
 if __name__ == "__main__":
     unittest.main()

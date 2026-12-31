@@ -17,8 +17,8 @@ skip_systems = ["PC"]
 cohorts = [12, 18, 24, 36]  # anniversary months that can trigger a removal
 horizon = 4                 # waves shown on the watchlist and chart
 notice_days = 13            # official notice lands about this long before a wave
-# Days before a wave its leaving list has appeared: 12 to 16 across 22 lists, Jul 2025 to
-# Oct 2026 (Pure Xbox publish times). Scheduled ingests re-check every few hours inside it.
+# Days before a wave its leaving list has appeared: 12 to 16 across 26 lists, Jul 2025 to
+# Dec 2026 (Pure Xbox publish times). Scheduled ingests re-check every few hours inside it.
 notice_window = [11, 16]
 # Only these count as confirming a leaver. A leaver reported only elsewhere (Insider Gaming,
 # a forum) shows on the page tagged unverified and is left out of the counts.
@@ -128,6 +128,7 @@ budget = 150      # new lookups per ingest (a first run fills in over a few days
 retry_days = 14   # look again for a game nothing had art for
 max_px = 240      # longest side kept, when Pillow is installed
 pause_s = 0.2     # between lookups
+give_up = 3       # failed calls to one store before the run stops asking it
 
 # Steam user review scores on the library page (public IUserReviewsService, no key).
 [ratings]

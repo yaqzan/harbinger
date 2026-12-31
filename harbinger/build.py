@@ -308,12 +308,14 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
     rows = []
     q = cx.cfg.get("queue", {})
     for name in q.get("gone", []) + q.get("tracking", []):
-        g = None if cx.pc_only(name) else _find(cx, name)
+        pc_only = cx.pc_only(name)
+        g = cx.by_key.get(cx.match.console_edition(name)) if pc_only else _find(cx, name)
+        pc_only = pc_only and g is None
         # wave/p/hours/start_by/owned/beaten: what the queue push reads (alerts_due)
         row = {"game": g.name if g else name, "key": g.key if g else norm(name), "service": "Game Pass",
                "state": "", "next_check": "", "odds": "", "note": "", "wave": "", "p": None, "hours": None,
                "start_by": "", "owned": False, "beaten": False}
-        if g is None and cx.pc_only(name):
+        if pc_only:
             row.update(state="PC only", note="Not tracked: console Game Pass only")
         elif g is None:
             where = "Game Pass or your PS Plus tier" if side and side.pm else "the Game Pass sheet"
@@ -356,7 +358,7 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
             _note(row, "your hours")
         if side and side.pm and not (g is not None and g.key in cx.xbox_only):  # the same game on PS Plus: strict, like the one-service list
             pg = side.find(g.name, loose=False) if g else None
-            if pg is None and not on_gp and not cx.pc_only(name):
+            if pg is None and not on_gp and not pc_only:
                 pg = side.find(name)
         if pg is not None:
             prow = _ps_queue_row(cx, side, pg)

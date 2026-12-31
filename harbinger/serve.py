@@ -73,6 +73,9 @@ class Handler(BaseHTTPRequestHandler):
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
         if "." not in rel.rsplit("/", 1)[-1]:
             rel += ".html"  # /library -> library.html
+        # refused before the join: resolve() touches the disk, and on Windows a drive or \\host path replaces WEB_DIR
+        if "\\" in rel or ":" in rel:
+            return self._send(404, b"Not found", "text/plain; charset=utf-8")
         target = (WEB_DIR / rel).resolve()
         if WEB_DIR.resolve() not in target.parents or not target.is_file():
             return self._send(404, b"Not found", "text/plain; charset=utf-8")

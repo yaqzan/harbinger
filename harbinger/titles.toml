@@ -100,6 +100,13 @@
 "Broken Sword - Shadows of the Templar: Reforged" = "Broken Sword - Shadow of the Templars: Reforged"
 "Enotria: The Last Song Standard Edition" = "Enotria: The Last Song"
 
+# A PlayStation trophy list named differently from its game: "game on PSN" = "trophy list". Without
+# the line the game shows playtime and no trophies.
+[trophy_list]
+"EA SPORTS™ UFC® 4" = "EA SPORTS™UFC®4"
+"Marvel's Spider-Man" = "Marvel's Spider-Man Remastered"
+"PAW Patrol: Grand Prix" = "The Best Pup Grand Prix is on!"
+
 # Hours to 100% for a game the sheets give none (or that isn't on a sheet at all), researched by
 # hand: "title" = hours. Only fills a blank; a sheet's own hours always win. Without hours a game
 # stays off the board, so look one up when the board would want it. Note the source.

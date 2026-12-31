@@ -88,6 +88,14 @@ class Matcher:
     def key(self, name: str, loose: bool = True) -> str | None:
         return self.match(name, loose)[0]
 
+    def console_edition(self, name: str) -> str | None:
+        """For a queued title the sheet has as PC only: the same game's console edition, if there is one
+        (PC "DEATH STRANDING", console Director's Cut). Same title minus the edition only, never a lookalike,
+        and never down from an edition (PC "Crysis Remastered" is not the console Crysis)."""
+        k = norm(name)
+        key, rung = Index(self.keys).lookup(name) if strip_edition(k) == k else (None, "none")
+        return key if rung in ("compact", "year", "edition") and key not in self.different.get(k, ()) else None
+
     def near(self, name: str, n: int = 3) -> list[tuple[str, float]]:
         """Sheet keys close to an unmatched title: similar spelling, or one title extends the
         other ("Atlas Fallen" / "Atlas Fallen: Reign of Sand"). Sequel numbers don't count."""
@@ -133,6 +141,8 @@ def _match_rows(target: str, m: Matcher, names: dict, items, now: str) -> list[t
             rows.append((target, src, sid, title, None, None, "not a game", None, now))
             continue
         hits, how = m.match_all(title, loose=src not in STRICT)
+        if src == "queue" and how == "pc only" and (ed := m.console_edition(title)):
+            hits, how = [ed], "edition"
         key = hits[0] if hits else None
         cands = None
         if key is None and how not in ("different", "alias to a missing title", "pc only"):

@@ -5,7 +5,9 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared w
 - **Server**: `py -3.11 -u -m harbinger serve [--port N]`, stdlib ThreadingHTTPServer on 127.0.0.1:5006.
   `watchdog.ps1 -Port N` checks and starts it on that port.
   Serves `web/` (`/library` is `library.html`, `/added` is `added.html`), `/data.json`, `/library.json`, `/added.json` (from `harbinger/state/`), `/art/<file>` and `/api/health`. GET/HEAD only,
-  everything no-cache, path traversal refused (tested 2026-10-09).
+  everything no-cache (a max-age on the JSON does nothing: Cloudflare doesn't cache .json without a Cache Rule,
+  measured 2026-12-31), path traversal refused; a path with `\` or `:` is refused before it touches the disk
+  (on Windows `resolve()` on `\\host\share` connects out). `tests/test_serve.py`.
   `/api/health` answers 200 whenever the server is up (the watchdog restarts on anything else);
   `stale: true` means data.json is over 40 h old, i.e. the scheduled jobs are failing.
   web/ and data.json are read per request, but a change to `serve.py` (a new route) needs
@@ -28,17 +30,18 @@ Standard machine pattern (GameNight/Arbiter): one port, own tunnel, the shared w
     scores and trailers ingest queued, 40 covers + 120 ratings a run at one call a second. A run with
     nothing due writes nothing (compares `db.total_changes`). A failed review call
     ends the run; a refusing store (Metacritic, trailers, title search) only ends the store calls. Either cools down 3 h, doubled for each run in a row that gets nothing through, up to 24 h (`[ratings]
-    cooldown_hours` / `cooldown_max_hours`, `fill_state`); every run, ingest included, skips ratings until then. No score for
+    cooldown_hours` / `cooldown_max_hours`, `fill_state`); every run, ingest included, skips ratings until then, and covers too (which also keep a cooldown of their own, data.md). No score for
     `stall_days` (3) = one push (`ratings.alert`): Steam switched the old review address off on 2026-10-22 and nobody
     noticed until 2026-12-25, because the store page it now serves read as "throttled". A failed fill does not page. Ingest still
     owns discovery: fill never imports a sheet or syncs Steam.
     Each run that works costs one forecast subagent call (~90 s).
     **Why these times:** the official list goes up in the Xbox app ("Leaving soon") and Xbox Wire,
-    and Pure Xbox writes it up. Pure Xbox's 22 "games are leaving" articles from Jul 2025 to Oct 2026
-    landed 12-16 days before the wave (15 of 22 at exactly 13) on any weekday, the 1st-3rd or
+    and Pure Xbox writes it up. Pure Xbox's 26 "games are leaving" articles from Jul 2025 to Dec 2026
+    landed 12-16 days before the wave (18 of 26 at exactly 13; December 2026's also named the Dec 31 wave) on any weekday, the 1st-3rd or
     15th-18th, between 05:15 and 17:00 Eastern: most at 05:15-07:45, a few around 09:30-10:00 and
     12:30, weekends into the afternoon. The dataset lives in `tests/test_schedule.py`; add new
-    lists there, and the test fails if the window stops covering them.
+    lists there, and the test fails if the window stops covering them. Checked 2026-12-31: the four
+    articles since Oct 15 were each caught the day they went up, three at the 06:30 tick, December's at 12:30.
   - Jobs run `ops/windows/run-job.ps1`; logs in `ops/windows/logs/{ingest,steam}.log`.
 - **Push** (`ingest --push`), three kinds, one push each, quiet otherwise:
   - New arrivals (owner, 2026-10-09): rows added to the Game Pass Premium tab, or to the PS Plus
