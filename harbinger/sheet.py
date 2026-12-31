@@ -494,6 +494,14 @@ def month(value) -> date | None:
     return date(int(m.group(1)), int(m.group(2)), 1) if m else None
 
 
+def day(value) -> date | None:
+    """'2025-10-21' -> that day; None for a month-only or odd date."""
+    try:
+        return date.fromisoformat(str(value or ""))
+    except ValueError:
+        return None
+
+
 def _num(v) -> float | None:
     return v if isinstance(v, (int, float)) else None
 
@@ -514,6 +522,8 @@ class Game:
     premium_added: date | None
     key: str = field(init=False)
     release: str = ""   # ISO date, or the sheet's own text
+    added: date | None = None     # the exact days, when the sheet gives them
+    removed: date | None = None
 
     def __post_init__(self):
         self.key = norm(self.name)
@@ -526,6 +536,7 @@ def game(r: dict) -> Game:
         hours=_num(r.get("completion_h")), metacritic=_num(r.get("metacritic")), genre=r.get("genre") or "",
         notes=r.get("owner_notes") or "", premium_status=r.get("premium_status") or "",
         premium_added=month(r.get("premium_added")), release=str(r.get("release") or ""),
+        added=day(r.get("added")), removed=day(r.get("removed")),
     )
 
 

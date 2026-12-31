@@ -70,7 +70,7 @@ runs.
 The lists come from two public spreadsheets that u/ABattleVet keeps, one for Game Pass and one for PS Plus. They say when
 each game joined, when others left, and how long games take to finish.
 
-Game Pass games leave on the 15th or the last day of a month, usually close to 12, 18, 24 or 36 months after they joined.
+Game Pass games leave on the 15th or the last day of a month, usually close to 12, 18, 24, 36 or 48 months after they joined.
 Harbinger measures how often games have left at each of those points and gives every game its odds. PS Plus works the same
 way with its own numbers. The odds are estimates and can be wrong.
 

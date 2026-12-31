@@ -8,8 +8,9 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
 - **Sheet**: u/ABattleVet's "XBOX Game Pass Master List", imported into `harbinger.sqlite` each
   ingest (see `data.md`). Master List cols: A Game, B System, D Status, E Added, F Removed,
   G Months (fractional, live), K Completion hours, N Owner Notes, R Premium status, S Premium added.
-  The import has day-level dates (the old CSV export only showed the month); the model still pins
-  the add day as `as_of - Months * 30.4375 days`, now from full-precision Months.
+  Add and leave days are the sheet's own (`Game.added`, `Game.removed`: every Master List add is day-exact). A
+  month-only date falls back to `as_of - Months * 30.4375 days`, which ran up to 2 days off and put 11 games
+  on the wrong wave until 2026-12-31. The Premium re-add gap stays in calendar months (days changed 1 game).
 - **Scope: Xbox console Game Pass only** (owner, 2026-10-09). `[scope] skip_systems = ["PC"]`
   drops sheet rows whose System is exactly "PC" (PC Game Pass only) from the model, matching and
   page; "Xbox / PC" stays. A title with a PC row and a console row keeps the console row. A
@@ -39,7 +40,7 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
 
 ## Rules
 
-- Waves: the 15th and the last day of each month. Candidate wave = nearest wave to the 12/18/24/36
+- Waves: the 15th and the last day of each month. Candidate wave = nearest wave to the 12/18/24/36/48
   month anniversary, ties to the earlier wave. Notice ~13 days before.
 - Odds: base rate by cohort -> odds -> multiply signals -> probability.
   - Forecast listing x1.77 (tuned to ~52% on the prototype's 38% base, ~53% now; spec said "~2.0").
@@ -94,12 +95,13 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
   VR-optional games "PS4/PSVR" too (Tetris Effect, Rise of the Tomb Raider), so the system
   column can't decide it; those stay. Hidden games are out of everything PS (catalogue level).
 - Waves: the third Monday of the month (308 of 351 removals since 2024; `model.month_waves(cal=
-  "playstation")`). Leaving Soon rows carry the exact date. Same cohorts; announced-wave rule too.
+  "playstation")`). Leaving Soon rows carry the exact date. Cohorts 12/18/24/36; announced-wave rule too.
 - Base rates per tier family, measured 2026-10-09 like Game Pass option C: Extra 35/5/17/3%
-  third-party (12-mo from 2024+ adds; all history 25%), Premium Classics/Remasters/VR 5/1/1/0%
-  (doesn't reproduce: see the Premium ticket), Streaming Only 0. No forecast signals. Ubisoft+
+  third-party (12-mo from 2024+ adds; all history 25%). Premium by sub-tier, 2026-12-31: Classics 5/0/1/0,
+  Remasters and Remakes 47/5/19/0 (12-mo from all history, too few since 2024), VR 95/0/0/0 (all 12 left at 12
+  months), Streaming Only 0. No forecast signals. Ubisoft+
   Classics not scored.
-- **Sony first-party** (owner, 2026-10-09): titles.toml `[first_party] playstation` (108 titles, by
+- **Sony first-party** (owner, 2026-10-09): titles.toml `[first_party] playstation` (111 titles, by
   hand: the sheet has no studio column) get kind "sony", rates 1/2/0/0% (110 games: 1 of 100
   left at 12 mo, 2 of 96 at 18, none later; third-party Extra loses 52% overall, Sony 13%).
   The few removals were flagships pulled before a new entry or edition sold (Spider-Man GOTY
@@ -210,6 +212,15 @@ cohort, the share removed within +/-1 month of it. As of 2026-10-09 this gives 1
 **Base rates (decided 2026-10-09, option C):** 12-mo uses the 2025-adds rate (39%) because
 recent deals set current contract lengths; 18/24/36 use the all-history measurement (19/33/13%).
 Re-measure and update config.toml by hand; the page's calibration table shows when they drift.
+48-mo (11%, 10 of 89) was added 2026-12-31.
+
+**Hit rate of the bands**, on the five waves Oct 31 to Dec 31, 2026 (odds from the last ingest before each list):
+Likely 4 of 7 left, Possible 3 of 9 (one, FINAL FANTASY, on Pure Xbox's word: the sheet still had it), Thin 3 of 18. The bands mean what they say.
+
+**The sheet's Likely Leaving tab is not a signal** (measured on the same waves): every Likely and Possible game was
+already on it, and among Thin games those on it left no more often (1 of 7) than those off it (2 of 11).
+Retro Classics (tab) and the Owner Notes text name the same 88 games. A returning game's own row already restarts
+its dates, so Returning Titles adds nothing either. None of the three is read by the model.
 
 ## Snapshots
 
@@ -219,5 +230,5 @@ compares with the ingest before the latest one).
 
 ## Known gaps
 
-- Games past 36 months have no checkpoint (A Plague Tale: Requiem left at ~48 months).
+- Games past 48 months have no checkpoint (4 of 53 left at 60 months, too few to place). PS Plus stops at 36.
 - Completion hours are the sheet's, unverified. TrueAchievements/HLTB enrichment is a later ticket.

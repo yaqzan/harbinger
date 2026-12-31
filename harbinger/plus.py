@@ -6,7 +6,7 @@ Pure functions: rows in, dicts out.
 
 - Extra and Premium games leave on a wave: the third Monday of the month. A Leaving Soon game
   has its exact date on the sheet. The rest are scored like Game Pass: base rate by anniversary
-  cohort ([playstation.base_rates.<family>], measured from the sheet), no forecast signals.
+  cohort ([playstation.base_rates.<kind>], measured from the sheet), no forecast signals.
 - Essential monthly games are claim-to-keep: the date is a claim deadline, not a play deadline.
 - Ubisoft+ Classics (Extra) are not scored, like on Game Pass.
 - Sony first-party games (titles.toml [first_party] playstation) use their own base rates
@@ -23,6 +23,7 @@ from .sheet import norm
 
 TIERS = {"none": 0, "essential": 1, "extra": 2, "premium": 3}
 CAL = "playstation"
+PREMIUM = (("streaming", "streaming"), ("remaster", "remasters"), ("remake", "remasters"), ("(vr)", "vr"))
 
 
 def family(tier: str | None) -> str | None:
@@ -45,14 +46,14 @@ def vr_only(cfg: dict) -> set[str]:
 
 
 def kind(tier: str | None) -> str | None:
-    """Which base-rate table a tier uses: extra, premium (Classics/Remasters/VR), streaming,
-    ubisoft (never scored), essential (claim-to-keep)."""
+    """Which base-rate table a tier uses: extra, Premium's classics, remasters (and remakes), vr and
+    streaming, ubisoft (never scored), essential (claim-to-keep)."""
     t = (tier or "").lower()
     f = family(tier)
     if f == "extra":
         return "ubisoft" if "ubisoft" in t else "extra"
     if f == "premium":
-        return "streaming" if "streaming" in t else "premium"
+        return next((k for word, k in PREMIUM if word in t), "classics")
     return f
 
 
@@ -104,7 +105,7 @@ def catalogue(tabs: dict[str, list[dict]], your_tier: str, first_party=frozenset
             newest[r["key"]] = r
     def kind_of(r):
         k = kind(r.get("tier"))
-        return "sony" if k in ("extra", "premium") and norm(r["title"]) in first_party else k
+        return "sony" if k not in ("ubisoft", "essential", "streaming") and norm(r["title"]) in first_party else k
 
     return [PsGame(name=r["title"], key=norm(r["title"]), system=r.get("system") or "", tier=r.get("tier") or "",
                    kind=kind_of(r), status=r["status"], added=_iso(r.get("added")),

@@ -94,6 +94,8 @@ class Context:
         return self.cfg["exclude"]["ubisoft_note"] in g.notes
 
     def added(self, g: Game) -> date | None:
+        if g.added:
+            return g.added
         return None if g.months is None else model.add_date(self.as_of, g.months, self.dpm)
 
     def premium(self, g: Game) -> dict:
@@ -137,6 +139,8 @@ def confirmed_rows(cx: Context) -> list[dict]:
     for g in cx.sheet.leaving:
         if g.key in fc_dates:
             wave, src = fc_dates[g.key]
+        elif g.removed:
+            wave, src = g.removed, "sheet"
         elif g.removed_month:
             wave, src = model.first_wave_in_month(g.removed_month.year, g.removed_month.month, today), "sheet"
         else:
@@ -195,11 +199,11 @@ def scored_rows(cx: Context, confirmed_keys: set[str]):
     today, last_wave = cx.today, cx.waves[-1]
     watch, survivors, ubisoft = [], [], []
     for g in cx.sheet.games:
-        if g.status != "Active" or g.key in confirmed_keys or g.months is None:
+        added = cx.added(g)
+        if g.status != "Active" or g.key in confirmed_keys or added is None:
             continue
         if cx.excluded(g):
             continue
-        added = cx.added(g)
         nxt = model.next_checkpoint(added, today, cx.cohorts, cx.dpm, cx.announced)
         if cx.is_ubisoft(g):
             ubisoft.append({"game": g.name, "checkpoint": f"{nxt[0]} mo · {fmt(nxt[1], today)}" if nxt else "none left",
@@ -286,6 +290,8 @@ def _ps_queue_row(cx: Context, side: "PsSide", g) -> dict:
         row.update(odds="Not scored" if out["state"] == "not scored" else "", note=out["why"])
     if progress:
         _note(row, progress)
+    if g.key in side.hours_left:
+        _note(row, "your hours")
     if owned:
         _note(row, "claimed, yours while you subscribe" if g.key in side.claimed else "you own it on PlayStation")
     if finished:
@@ -348,7 +354,7 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
                     row["start_by"] = sb.isoformat()
                     row["note"] = f"{model.urgency(today, nxt[1], prog['hours'], cx.play)}, start by {fmt(sb, today)}"
             else:
-                row.update(state="Active", next_check="past 36 mo", note="No anniversary left in the model")
+                row.update(state="Active", next_check=f"past {cx.cohorts[-1]} mo", note="No anniversary left in the model")
             if name in q.get("gone", []):
                 _note(row, "back on the service?")
         if g is not None and g.key in cx.owned:
@@ -476,9 +482,9 @@ def xbox_outlook(cx: Context, g: Game) -> dict:
         return {"state": "not scored", "wave": None, "p": None, "band": "", "why": f"{why}: assumed to stay"}
     if cx.is_ubisoft(g):
         return {"state": "not scored", "wave": None, "p": None, "band": "", "why": "Ubisoft+ Classics bundle"}
-    if g.months is None:
-        return {"state": "not scored", "wave": None, "p": None, "band": "", "why": "No add date"}
     added = cx.added(g)
+    if added is None:
+        return {"state": "not scored", "wave": None, "p": None, "band": "", "why": "No add date"}
     nxt = model.next_checkpoint(added, cx.today, cx.cohorts, cx.dpm, cx.announced)
     if not nxt:
         return {"state": "none left", "wave": None, "p": None, "band": "",
@@ -508,6 +514,9 @@ class PsSide:
             for k, r in cx.owned.items():
                 self.owned_on.setdefault(pm.key(r.get("name") or "", loose=False), set()).update(cx.owned_on.get(k, ()))
         self.claimed = {pm.key(n, loose=False) for n in cx.claimed} if pm else set()
+        # [queue] hours_left holds for this copy too, under its PS Plus name
+        self.hours_left = {(pm.key(n, loose=False) if pm else None) or norm(n): float(h)
+                           for n, h in cx.cfg.get("queue", {}).get("hours_left", {}).items()}
         self.playing = {}
         if pm:
             for r in cx.playing.values():
@@ -522,15 +531,16 @@ class PsSide:
 
     def progress(self, g) -> tuple[float | None, str, bool]:
         """(hours left, progress text, every trophy earned)."""
-        r = self.playing.get(g.key)
+        r, own = self.playing.get(g.key), self.hours_left.get(g.key)
         if not r or not (r.get("played_h") or r.get("share")):
-            return g.hours, "", False
+            return g.hours if own is None else own, "", False
         bits = [f"{r['played_h']:g} h played"] if r.get("played_h") else []
         if r.get("share") is not None:
             bits.append(f"{round(r['share'] * 100)}% of trophies")
         if r.get("hard"):
             bits.append(r["hard"])
-        return (model.remaining_hours(g.hours, r.get("played_h"), r.get("share")), ", ".join(bits),
+        left = model.remaining_hours(g.hours, r.get("played_h"), r.get("share")) if own is None else own
+        return (left, ", ".join(bits),
                 (r.get("share") or 0) >= 1)
 
 

@@ -76,7 +76,7 @@ def notice_date(wave: date, notice_days: int) -> date:
 
 
 def add_date(as_of: date, months_on_service: float, days_per_month: float) -> date:
-    """The sheet's dates are month-only; its Months column pins the day."""
+    """The add day from the sheet's Months column, for a row whose date is month-only."""
     return as_of - timedelta(days=round(months_on_service * days_per_month))
 
 

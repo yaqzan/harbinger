@@ -5,7 +5,7 @@
 
 [sheet]
 id = "1kspw-4paT-eE5-mrCrc4R9tg70lH2ZTFrJOUmOtOytg"   # public; downloaded whole as xlsx, tabs picked by name
-days_per_month = 30.4375   # add date = as_of - Months * this
+days_per_month = 30.4375   # an anniversary is the add day + months * this (and a month-only add date is as_of - Months * this)
 
 [scope]
 # Xbox console Game Pass only. Sheet rows whose System is exactly one of these are left out of
@@ -14,7 +14,7 @@ days_per_month = 30.4375   # add date = as_of - Months * this
 skip_systems = ["PC"]
 
 [waves]
-cohorts = [12, 18, 24, 36]  # anniversary months that can trigger a removal
+cohorts = [12, 18, 24, 36, 48]  # anniversary months that can trigger a removal
 horizon = 4                 # waves shown on the watchlist and chart
 notice_days = 13            # official notice lands about this long before a wave
 # Days before a wave its leaving list has appeared: 12 to 16 across 26 lists, Jul 2025 to
@@ -32,6 +32,7 @@ trusted_sources = ["Xbox Wire", "Pure Xbox"]
 18 = 0.19
 24 = 0.33
 36 = 0.13
+48 = 0.11   # measured 2026-12-31: 10 of 89 games; past it too few games leave to place (60 months: 4 of 53)
 
 [multipliers]
 # Applied to the odds (p / (1 - p)), then converted back.
@@ -109,10 +110,23 @@ cohorts = [12, 18, 24, 36]  # removals land on the third Monday of the month (30
 24 = 0.0
 36 = 0.0
 
-[playstation.base_rates.premium]    # Premium Classics, Remasters, VR
+# Premium's sub-tiers leave at very different rates, so each has its own (measured 2026-12-31, Sony's games apart).
+[playstation.base_rates.classics]   # Premium (Classics): 12-month from 2024+ adds, 2 of 43 (7 of 97 over all history)
 12 = 0.05
-18 = 0.01
+18 = 0.0
 24 = 0.01
+36 = 0.0
+
+[playstation.base_rates.remasters]  # Premium (Remasters), 12-month from all history, 20 of 43: only 7 resolved since 2024 (6 left)
+12 = 0.47
+18 = 0.05
+24 = 0.19
+36 = 0.0
+
+[playstation.base_rates.vr]         # Premium (VR), shown only with vr = true: all 12 left at 12 months. 1.0 would read as confirmed
+12 = 0.95
+18 = 0.0
+24 = 0.0
 36 = 0.0
 
 [playstation.base_rates.streaming]  # Premium (Streaming Only): none has left at an anniversary
