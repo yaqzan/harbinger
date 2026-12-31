@@ -231,4 +231,5 @@ compares with the ingest before the latest one).
 ## Known gaps
 
 - Games past 48 months have no checkpoint (4 of 53 left at 60 months, too few to place). PS Plus stops at 36.
-- Completion hours are the sheet's, unverified. TrueAchievements/HLTB enrichment is a later ticket.
+- Completion hours are the sheet's, unverified. Correct a single game with titles.toml `[hours]` (blanks only) or
+  `[queue] hours_left`; no bulk TrueAchievements/HLTB import is planned.

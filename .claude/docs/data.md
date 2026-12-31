@@ -90,7 +90,9 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
   store search, Microsoft Store autosuggest; last, the two searches again minus an edition suffix
   (`sheet.strip_edition`; a sequel number is never touched). Steam
   art is `library_600x900.jpg`, else `header.jpg`, else the hashed `header_image` from appdetails
-  (newer apps). A sheet title a store spells differently goes in `titles.toml` `[art]`.
+  (newer apps). A sheet title a store spells differently, or sells as another edition of the same game, goes in
+  `titles.toml` `[art]` (the Steam scores use it too). The whole miss list was checked by hand on 2026-12-31: what is
+  still coverless is mostly old Atari/Antstream and streaming-only PS3 titles no store sells.
 - `[art] budget` caps new lookups per run (first fill takes a few daily runs); a miss is retried
   after `retry_days`. A miss means every store answered: a failed call (`art.CallFailed`: 429, offline, not the
   API's answer) records nothing and the other stores are still tried. A store with `give_up` (3) failed calls isn't asked
