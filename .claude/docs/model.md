@@ -21,7 +21,9 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
   Ultimate, the "Game Pass Premium" tab is Premium, "Game Pass Essential" is Essential, and Essential's
   games are in Premium (`Sheet.tier_of` = the cheapest tier with a game). `Sheet.in_plan(tier)` drops
   live games above your tier before the board is built (watchlist, confirmed, one-service list, queue,
-  arrivals); removed rows stay for history. An import with no tier data (no Premium/Essential rows)
+  arrivals); removed rows stay for history. Queue and `[queue] beaten` titles are looked up on the full
+  sheet, so a queued game above your tier says "Ultimate only" (never "Not found", never a lookalike you
+  do have); a PS Plus copy at your tier takes the row over. An import with no tier data (no Premium/Essential rows)
   filters nothing. The **library** is built from the unfiltered sheet and the whole PS catalogue
   (`ps["all"]`): rows carry `gpt` / `pst` (cheapest tier), `library.json` carries `gp_tier` / `ps_tier`.
   Leave dates exist only for games in your tiers. Library page: a "tiers" toggle by the place icons opens
@@ -77,6 +79,9 @@ numbers in `harbinger/config.toml`, assembly in `harbinger/build.py`.
   Extra copy covers its 34% Game Pass wave), and none in sight beats any date. PS rows use
   `plus.outlook` (third-Monday waves, PS base rates), trophies for hours left; every trophy
   earned counts as beaten. Essential claim deadlines show but never push.
+- **Games marked playing join the queue** by themselves (owner, 2027-01-01; `queue_rows(playing=)`), after
+  `tracking`, with the note "you're playing it" and the same pushes. Left out: already queued, owned,
+  or not on a service at your tier. Strict titles only, like the mark. To stop one: change its mark.
 - Owned anywhere (Steam, PSN purchase, PS disc; `Context.owned`, Steam wins a tie) works like
   Steam ownership below; the verdict says where ("Owned on PlayStation"). PlayStation progress uses
   Sony's progress % (weighted by grade), not trophy counts. "N trophies left that fewer than X% of

@@ -38,6 +38,7 @@ discs = [
 #
 # tracking: Game Pass or PS Plus games (your [playstation] tier) you are playing now, or plan to play
 #   and would mind losing.
+#   Games marked playing (see [played] below) join by themselves.
 #   A good rule of thumb: anything you'd be annoyed to find gone halfway through.
 # gone: games you were tracking that already left. Kept so the page notices if one comes back.
 # beaten: games you've finished or 100%'d. Never pushed about, even when confirmed leaving.
@@ -61,7 +62,8 @@ hours_left = {}   # e.g. { "Nine Sols" = 12, "Hades" = 8 }
 [played]
 # Optional: a folder of notes, one per game, with Type (PS5, PC, Switch...) and Status (Current,
 # Finished, Dropped) in the frontmatter, like an Obsidian media log. Finished and dropped games
-# are hidden on the page (a switch shows them) and never pushed about; current ones get a badge.
+# are hidden on the page (a switch shows them) and never pushed about; current ones get a badge
+# and join your queue.
 # Other Types and Status words: [played] types and [played.status] in harbinger/config.toml.
 # Or skip the notes and mark games by hand:
 #   py -3.11 -m harbinger played "Hades" played      (played | playing | dropped | unplayed | auto)

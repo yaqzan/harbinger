@@ -106,6 +106,29 @@ class QueuePush(unittest.TestCase):
         self.assertEqual(q(blocked)["state"], "Not found")
 
 
+    def test_a_game_above_the_tier_says_so_and_never_becomes_a_lookalike(self):
+        """Rule (model.md, Tiers): a queued Ultimate-only game read "Not found" until 2027-01-01, and its
+        title could fall through to a similar game the tier does have."""
+        tabs = dict(TABS, master=TABS["master"] + [
+            row("Starfall", "Active", "Jan 2026", 8.4, 20),
+            row("Starfall Racing", "Active", "Jan 2026", 8.4, 20, prem="Active", prem_added="Jan 2026")])
+        cfg = {**CFG, "gamepass": {"tier": "premium"}, "queue": {"gone": [], "tracking": ["Starfall"]}}
+        d = assemble(cfg, parse(tabs, "2026-10-09T08:46:00"), FORECAST, {"games": {}}, TODAY, TODAY)
+        self.assertEqual([(r["game"], r["state"], r["wave"]) for r in d["queue"]], [("Starfall", "Ultimate only", "")])
+
+    def test_games_marked_playing_join_the_queue_once(self):
+        """Owner, 2027-01-01: games you're playing are queued by themselves, so they get the alerts.
+        Not twice, not when you own them, not once they left."""
+        marks = [{"source": "notes", "title": t, "status": s, "platform": None} for t, s in (
+            ("Forecast Game", "playing"), ("Nine Sols", "playing"), ("Far Game", "playing"),
+            ("Frostpunk 2", "playing"), ("Quiet Game", "played"))]
+        steam = {"games": {"far game": {"name": "Far Game", "played_h": 1, "ach_done": 0, "ach_total": 0}}}
+        cfg = {**CFG, "queue": {"gone": [], "tracking": ["Nine Sols"]}}
+        d = assemble(cfg, parse(TABS, "2026-10-09T08:46:00"), FORECAST, steam, TODAY, TODAY, marks=marks)
+        self.assertEqual([r["game"] for r in d["queue"]], ["Nine Sols", "Forecast Game"])
+        self.assertIn("Forecast Game", [r["game"] for r in alerts_due(d["queue"], TODAY, cfg, set())])
+
+
 if __name__ == "__main__":
     unittest.main()
 

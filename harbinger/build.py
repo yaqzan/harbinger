@@ -306,17 +306,29 @@ def _lasts_longer(a: dict, b: dict, min_p: float) -> bool:
     return bool(risk(b)) and (not risk(a) or risk(a) > risk(b))
 
 
-def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None) -> list[dict]:
+def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None, full: Context | None = None,
+               playing: list[str] = ()) -> list[dict]:
     """Your watched games, each on Game Pass or your PS Plus tier. A game on both follows the
-    copy that is safe for longer (the other is a backup) and names the other in its note."""
+    copy that is safe for longer (the other is a backup) and names the other in its note.
+    `full` is the context with every Game Pass tier: titles are looked up there, so a game above
+    your tier says so and never turns into a lookalike you do have. `playing` (sheet titles of games
+    marked playing) joins the end of the list, minus what is queued already, owned or not on a service."""
+    full = full or cx
     today = cx.today
     conf = {r["key"]: r for r in confirmed}
     rows = []
     q = cx.cfg.get("queue", {})
-    for name in q.get("gone", []) + q.get("tracking", []):
-        pc_only = cx.pc_only(name)
-        g = cx.by_key.get(cx.match.console_edition(name)) if pc_only else _find(cx, name)
+    listed = q.get("gone", []) + q.get("tracking", [])
+    queued: set[str] = set()
+    for i, name in enumerate([*listed, *playing]):
+        auto = i >= len(listed)
+        pc_only = not auto and full.pc_only(name)
+        if auto:  # strict, like the mark itself: no lookalikes
+            g = full.by_key.get(full.match.key(name, loose=False))
+        else:
+            g = full.by_key.get(full.match.console_edition(name)) if pc_only else _find(full, name)
         pc_only = pc_only and g is None
+        above = g is not None and g.key in cx.sheet.out_of_plan
         # wave/p/hours/start_by/owned/beaten: what the queue push reads (alerts_due)
         row = {"game": g.name if g else name, "key": g.key if g else norm(name), "service": "Game Pass",
                "state": "", "next_check": "", "odds": "", "note": "", "wave": "", "p": None, "hours": None,
@@ -326,6 +338,10 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
         elif g is None:
             where = "Game Pass or your PS Plus tier" if side and side.pm else "the Game Pass sheet"
             row.update(state="Not found", service="", note=f"Not on {where}; check the title in config.local.toml")
+        elif above:
+            tier = cx.sheet.tier_of(g)
+            row.update(state="Ultimate only" if tier == "ultimate" else f"{tier.title()} and up",
+                       note="Above your Game Pass tier")
         elif g.key in conf:
             c = conf[g.key]
             row.update(state=f"Leaving {c['wave_label']}", next_check=c["wave_label"], odds="Confirmed", note=c["verdict"],
@@ -359,20 +375,20 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
                 _note(row, "back on the service?")
         if g is not None and g.key in cx.owned:
             _note(row, f"you own it on {cx.owned[g.key]['where']}")
-        pg, on_gp = None, g is not None and (g.key in conf or g.status in ("Active", "Leaving Soon"))
+        pg, on_gp = None, g is not None and not above and (g.key in conf or g.status in ("Active", "Leaving Soon"))
         if g is not None and g.key in cx.hours_left:
             _note(row, "your hours")
         if side and side.pm and not (g is not None and g.key in cx.xbox_only):  # the same game on PS Plus: strict, like the one-service list
             pg = side.find(g.name, loose=False) if g else None
             if pg is None and not on_gp and not pc_only:
-                pg = side.find(name)
+                pg = side.find(name, loose=not (above or auto))
         if pg is not None:
             prow = _ps_queue_row(cx, side, pg)
             if not on_gp or _lasts_longer(prow, row, cx.cfg["alerts"]["min_p"]):
                 if on_gp:
                     _note(prow, "also on Game Pass" + (f", could leave {fmt(date.fromisoformat(row['wave']), today)}"
                                                        if row["wave"] else ""))
-                elif name in q.get("gone", []) and g is not None:
+                elif name in q.get("gone", []) and g is not None and not above:
                     _note(prow, "left Game Pass, on PS Plus now")
                 row = prow
             else:
@@ -381,6 +397,13 @@ def queue_rows(cx: Context, confirmed: list[dict], side: "PsSide | None" = None)
         if row["key"] in cx.beaten:
             row["beaten"] = True
             _note(row, "beaten, no alerts")
+        copies = {c.key for c in (g, pg) if c is not None}  # the services can name one game differently
+        if auto:
+            own = row["owned"] or row["beaten"] or (g is not None and g.key in cx.owned)
+            if own or not (on_gp or pg is not None) or copies & queued:
+                continue
+            _note(row, "you're playing it")
+        queued |= copies
         rows.append(row)
     return rows
 
@@ -763,12 +786,15 @@ def assemble(cfg: dict, sheet: Sheet, forecast: dict, steam: dict, today: date, 
     cx.beaten = set()
     beaten_cfg = cfg.get("queue", {}).get("beaten", [])
     for n in beaten_cfg:
-        cx.beaten |= {g.key if (g := _find(cx, n)) else norm(n)} | ({pg.key} if (pg := side.find(n)) else set())
+        cx.beaten |= {g.key if (g := _find(cx_all, n)) else norm(n)} | ({pg.key} if (pg := side.find(n)) else set())
     # played / playing / dropped (played.py); [queue] beaten counts as played. Strict matches only.
     marks = (marks or []) + [{"source": "config", "title": n, "status": "played", "platform": None} for n in beaten_cfg]
     on_xbox = played.resolve(marks, lambda t: cx.match.key(t, loose=False))
     on_ps = played.resolve(marks, lambda t: side.pm.key(t, loose=False)) if side.pm else {}
     cx.beaten |= {k for m in (on_xbox, on_ps) for k, st in m.items() if st in played.DONE}  # never pushed about
+    # games marked playing join the queue by themselves (queue_rows)
+    playing = [by[k].name for m, by in ((on_xbox, cx.by_key), (on_ps, side.by_key))
+               for k, st in m.items() if st == "playing"]
     one = one_service_rows(cx, confirmed, ps)
     for r in one["rows"] + one["backups"]:
         if st := (on_ps if r["service"].startswith("PS") else on_xbox).get(r["key"]):
@@ -791,7 +817,7 @@ def assemble(cfg: dict, sheet: Sheet, forecast: dict, steam: dict, today: date, 
         "waves": wave_rows(cx, confirmed, watch_all),
         "watchlist": watch,
         "owned": owned,
-        "queue": queue_rows(cx, confirmed, side),
+        "queue": queue_rows(cx, confirmed, side, cx_all, playing),
         "beaten": sorted(cx.beaten),
         "arrivals": new_arrivals(arrivals or [], cfg, set(cx.owned), cx.beaten),
         "survivors": survivors,

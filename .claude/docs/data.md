@@ -188,7 +188,7 @@ and re-imported on 2026-10-09 (`sheet.migrate`), so the change log starts again 
   or PS Plus matcher. A note spelled unlike the game goes in `[played.same]` (local: the owner's
   own titles, 21 on 2026-10-10). First import: 222 game notes, 138 landed, the rest are games on
   no service or library (Switch, PS2...).
-- Rows get `mark`. Played and dropped keys join `beaten` (no leaver, queue or arrival push). The
+- Rows get `mark`. A playing game on your services joins the queue (model.md, Rules). Played and dropped keys join `beaten` (no leaver, queue or arrival push). The
   page hides played/dropped behind a "Games you've played" switch (board and Library, separate
   memory) and greys them; every mark shows a pill (`.mk`), except a played Library tile:
   dimmed, green border and green check (`.tile.played`, `.ck`; owner 2026-10-10), no leave halo. The unmatched list is printed by
